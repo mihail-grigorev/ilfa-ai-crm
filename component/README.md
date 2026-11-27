@@ -2,11 +2,11 @@
 
 На третьем уровне C4 Model раскрывается внутренняя компонентная структура пяти ключевых исполняемых контейнеров платформы **«Ильфа AI-CRM»**:
 
-1. [Core & Ingestion API (`Python, FastAPI`)](#1-core--ingestion-api-fastapi) — [PUML](puml/level3-core-api.puml)
-2. [Speed Consumer & PII Guard (`Python / Spark Streaming`)](#2-speed-consumer--pii-guard-152-фз) — [PUML](puml/level3-speed-consumer.puml)
-3. [Batch ETL Engine (`PySpark`)](#3-batch-etl-engine-pyspark) — [PUML](puml/level3-batch-etl.puml)
-4. [Desktop App + File Watcher (`Electron/Tauri, React`)](#4-desktop-app--file-watcher) — [PUML](puml/level3-desktop-watcher.puml)
-5. [Omnichannel Gateway (`Python, aiogram`)](#5-omnichannel-gateway) — [PUML](puml/level3-omnichannel-gateway.puml)
+1. [Core & Ingestion API (`Python, FastAPI`)](#1-core--ingestion-api-fastapi) — [core-api.puml](core-api.puml)
+2. [Speed Consumer & PII Guard (`Python / Spark Streaming`)](#2-speed-consumer--pii-guard-152-фз) — [speed-consumer.puml](speed-consumer.puml)
+3. [Batch ETL Engine (`PySpark`)](#3-batch-etl-engine-pyspark) — [batch-etl.puml](batch-etl.puml)
+4. [Desktop App + File Watcher (`Electron/Tauri, React`)](#4-desktop-app--file-watcher) — [desktop-watcher.puml](desktop-watcher.puml)
+5. [Omnichannel Gateway (`Python, aiogram`)](#5-omnichannel-gateway) — [omnichannel-gateway.puml](omnichannel-gateway.puml)
 
 ---
 

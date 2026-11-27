@@ -1,12 +1,12 @@
-# C4 Level 1 — System Context Diagram
+# C4 Level 1 — System Context
 
 Системный контекст определяет границы платформы **«Ильфа AI-CRM»**, её пользователей (акторов) и внешние системы, с которыми происходит интеграция.
 
-![System Context Diagram (C4 Level 1)](assets/c4-level1-context.png)
+![System Context Diagram (C4 Level 1)](context.png)
 
-> Исходник PlantUML: [level1-context.puml](puml/level1-context.puml)
+> Исходник PlantUML: [context.puml](context.puml)
 
-## Mermaid-схема (C4Context)
+## Mermaid-схема (`C4Context`)
 
 ```mermaid
 C4Context

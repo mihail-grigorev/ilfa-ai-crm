@@ -2,11 +2,11 @@
 
 Диаграмма контейнеров детализирует внутреннее устройство **«Ильфа AI-CRM»** на базе **Lambda-архитектуры** (разделение на Speed Layer и Batch Layer с единым Serving Layer).
 
-![Container Diagram (C4 Level 2)](assets/c4-level2-containers.png)
+![Container Diagram (C4 Level 2)](container.png)
 
-> Исходник PlantUML: [level2-containers.puml](puml/level2-containers.puml)
+> Исходник PlantUML: [container.puml](container.puml)
 
-## Mermaid-схема (C4Container)
+## Mermaid-схема (`C4Container`)
 
 ```mermaid
 C4Container
@@ -65,7 +65,7 @@ C4Container
     Rel(clickhouse, superset, "Витрины (SQL)")
 ```
 
-## Каталог контейнеров
+## Каталог контейнеров и ключевые архитектурные решения
 
 | Контейнер | Технологии | Слой Lambda | Ответственность |
 | :--- | :--- | :--- | :--- |
@@ -80,3 +80,8 @@ C4Container
 | **Operational DB** | PostgreSQL | Serving Layer (OLTP) | Хранение ПДн (`patients_profile`), AI-флагов (`patient_flags`), очереди офферов (`ai_offers`) и логов выгрузок (`export_logs`). |
 | **Omnichannel Gateway** | Python, aiogram | Delivery / Integration | Подписка на `offers.approved`, маршрутизация в Telegram/WhatsApp/SMS, приём откликов и обновление статусов заявок. |
 | **BI Platform** | Apache Superset | Analytics / BI | Визуализация экономики клиники, когорт, RFM-сегментов и ROI кампаний возврата. |
+
+### Архитектурные инварианты
+1. **Интеграция без API:** единственный вход из Легаси МИС — локальная выгрузка `.xls`, перехватываемая `File Watcher` с проверкой `SHA-256`.
+2. **Контур 152-ФЗ:** ПДн (ФИО, телефон, заметки) хранятся в `PostgreSQL`; в `ClickHouse` и в LLM (`Ollama` / fallback `Gemini`) попадают только обезличенные идентификаторы и очищенный текст.
+3. **Human-in-the-Loop и DND:** офферы создаются в статусе `Draft`, блокируются при наличии `Do Not Disturb` и уходят в `offers.approved` только после одобрения маркетологом.

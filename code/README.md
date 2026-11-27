@@ -1,14 +1,14 @@
-# C4 Level 4 — Data Model (Serving Layer) & Sequence Flows
+# C4 Level 4 — Code, Data Model & Process Flows
 
-На четвёртом уровне детализируются физическая модель данных **Serving Layer** (разделение аналитики в `ClickHouse` и транзакционного состояния CRM с ПДн в `PostgreSQL`), а также сквозная последовательность обработки одного визита.
+На четвёртом уровне зафиксированы детальные артефакты реализации (без прикладного кода): физическая схема данных **Serving Layer** (`ClickHouse` + `PostgreSQL`), диаграмма последовательности обработки визита и модели бизнес-процессов **BPMN 2.0** (`AS-IS` → `TO-BE`).
 
 ---
 
 ## 1. ER-диаграмма Serving Layer (`ClickHouse` & `PostgreSQL`)
 
-![ER-диаграмма Serving Layer](../../diagrams/er/er-serving-layer.png)
+![ER-диаграмма Serving Layer](er-serving-layer.png)
 
-> Исходник PlantUML: [er-serving-layer.puml](../../diagrams/er/puml/er-serving-layer.puml)
+> Исходник PlantUML: [er-serving-layer.puml](er-serving-layer.puml)
 
 ### Разделение контуров хранения
 
@@ -135,9 +135,9 @@ erDiagram
 
 ## 2. Sequence Diagram — Путь визита «№ 104927.xls» от папки до оффера
 
-![Sequence Diagram](../../diagrams/uml/sequence-visit-to-offer.png)
+![Sequence Diagram](sequence-visit-to-offer.png)
 
-> Исходник PlantUML: [sequence-visit-to-offer.puml](../../diagrams/uml/puml/sequence-visit-to-offer.puml)
+> Исходник PlantUML: [sequence-visit-to-offer.puml](sequence-visit-to-offer.puml)
 
 ```mermaid
 sequenceDiagram
@@ -185,3 +185,12 @@ sequenceDiagram
     Bus->>Gateway: Событие [offers.approved]
     Gateway->>DB: Отправка (Bot / .xlsx) -> status = 'Sent'
 ```
+
+---
+
+## 3. Бизнес-процессы BPMN 2.0 (`AS-IS` → `TO-BE`)
+
+| Файл | Процесс | Участники (дорожки) | Ключевая суть |
+| :--- | :--- | :--- | :--- |
+| [as-is-process.bpmn](as-is-process.bpmn) | **AS-IS** | Маркетолог, Администратор, Легаси МИС | Ручная выгрузка `.xls`, сбор базы без анализа истории и комментариев, массовая спам-рассылка, потеря пациентов. |
+| [to-be-process.bpmn](to-be-process.bpmn) | **TO-BE** | Администратор / МИС, Lambda DE, AI & Security (152-ФЗ), Маркетолог, Оператор колл-центра | File Watcher → Lambda-ветвление (`Batch` + `Speed`) → PII Guard + Ollama → DND / триггеры → Human-in-the-Loop модерация → VIP-обзвон или мессенджеры → запись в МИС и ROI в Superset. |

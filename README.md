@@ -1,6 +1,6 @@
 # Ильфа AI-CRM
 
-**«Ильфа AI-CRM»** — платформа аналитики, 360°-профилирования пациентов и AI-персонализации повторных визитов для сети стоматологических клиник **«Ильфа»**, построенная на базе **Lambda-архитектуры** и защищённого **152-ФЗ LLM-контура**.
+**«Ильфа AI-CRM»** — платформа аналитики, 360°-профилирования пациентов и AI-персонализации повторных визитов для сети стоматологических клиник **«Ильфа»**, спроектированная на базе **Lambda-архитектуры** и защищённого **152-ФЗ LLM-контура**.
 
 ---
 
@@ -12,60 +12,53 @@
 1. Автоматически подхватывает выгружаемые `.xls`-карточки через **Desktop App + File Watcher** (`SHA-256` дедупликация, архивация в `MinIO`).
 2. Разделяет поток на **Speed Layer** (реалтайм-обработка визита, `PII Guard`, извлечение флагов и генерация `Draft`-офферов) и **Batch Layer** (ночной пересчёт `RFM` и `LTV` в `PySpark` + `Airflow`).
 3. Изолирует персональные данные в соответствии с **152-ФЗ** (локальная `Ollama`, облачная `Gemini` только как fallback без PII).
-4. Обеспечивает **Human-in-the-Loop** модерацию офферов маркетологом и умную маршрутизацию: листы обзвона с AI-скриптами для VIP / сложного лечения и омниканальную отправку (`Telegram Bot`, `WhatsApp`, `SMS`) для массовых сегментов с защитой от спама (`Do Not Disturb`).
+4. Обеспечивает **Human-in-the-Loop** модерацию офферов маркетологом и маршрутизацию: листы обзвона с AI-скриптами для VIP / сложного лечения и омниканальную отправку (`Telegram Bot`, `WhatsApp`, `SMS`) для массовых сегментов с защитой от спама (`Do Not Disturb`).
 
 ---
 
-## Структура репозитория
+## Структура репозитория (C4 Model)
+
+Репозиторий организован строго по четырём уровням **C4 Model** (без прикладного кода — только архитектура):
 
 ```text
 .
 ├── README.md
 ├── .gitignore
-└── docs/
-    ├── architecture/
-    │   ├── README.md                              # Обзор архитектуры и ключевые решения (ADR)
-    │   └── c4/
-    │       ├── level1-context.md                  # C4 Level 1: System Context
-    │       ├── level2-containers.md               # C4 Level 2: Containers (Lambda Architecture)
-    │       ├── level3-components.md               # C4 Level 3: Components (API, Speed, Batch, Desktop, Gateway)
-    │       ├── level4-data-and-flows.md           # C4 Level 4: Serving Layer (ER) и Sequence Flow
-    │       ├── assets/
-    │       │   ├── c4-level1-context.png          # Схема C4 Level 1
-    │       │   └── c4-level2-containers.png       # Схема C4 Level 2
-    │       └── puml/                              # PlantUML-исходники всех уровней C4 (L1–L3)
-    │           ├── level1-context.puml
-    │           ├── level2-containers.puml
-    │           ├── level3-core-api.puml
-    │           ├── level3-speed-consumer.puml
-    │           ├── level3-batch-etl.puml
-    │           ├── level3-desktop-watcher.puml
-    │           └── level3-omnichannel-gateway.puml
-    └── diagrams/
-        ├── bpmn/
-        │   ├── README.md                          # Сравнение бизнес-процессов AS-IS и TO-BE
-        │   ├── as-is-process.bpmn                 # BPMN 2.0: процесс AS-IS
-        │   └── to-be-process.bpmn                 # BPMN 2.0: целевой процесс TO-BE
-        ├── er/
-        │   ├── er-serving-layer.png               # ER-диаграмма ClickHouse (OLAP) + PostgreSQL (OLTP)
-        │   └── puml/er-serving-layer.puml         # PlantUML-исходник ER-диаграммы
-        └── uml/
-            ├── sequence-visit-to-offer.png        # Sequence-диаграмма пути визита № 104927.xls
-            └── puml/sequence-visit-to-offer.puml  # PlantUML-исходник Sequence-диаграммы
+├── context/                               # C4 Level 1 — System Context
+│   ├── README.md                          # Описание контекста, ролей и внешних систем + Mermaid
+│   ├── context.png                        # Диаграмма C4 Level 1
+│   └── context.puml                       # PlantUML-исходник Level 1
+├── container/                             # C4 Level 2 — Containers (Lambda Architecture)
+│   ├── README.md                          # Описание контейнеров, слоёв Lambda и ADR + Mermaid
+│   ├── container.png                      # Диаграмма C4 Level 2
+│   └── container.puml                     # PlantUML-исходник Level 2
+├── component/                             # C4 Level 3 — Components
+│   ├── README.md                          # Компонентные диаграммы 5 ключевых контейнеров + Mermaid
+│   ├── core-api.puml                      # Core & Ingestion API (FastAPI)
+│   ├── speed-consumer.puml                # Speed Consumer & PII Guard (152-ФЗ)
+│   ├── batch-etl.puml                     # Batch ETL Engine (PySpark)
+│   ├── desktop-watcher.puml               # Desktop App + File Watcher
+│   └── omnichannel-gateway.puml           # Omnichannel Gateway (aiogram)
+└── code/                                  # C4 Level 4 — Data Model, Sequence & BPMN Flows
+    ├── README.md                          # ER-схема Serving Layer, Sequence и процессы AS-IS → TO-BE
+    ├── er-serving-layer.png               # ER-диаграмма ClickHouse (OLAP) + PostgreSQL (OLTP)
+    ├── er-serving-layer.puml              # PlantUML-исходник ER-диаграммы
+    ├── sequence-visit-to-offer.png        # Sequence-диаграмма пути визита № 104927.xls
+    ├── sequence-visit-to-offer.puml       # PlantUML-исходник Sequence-диаграммы
+    ├── as-is-process.bpmn                 # BPMN 2.0: процесс AS-IS
+    └── to-be-process.bpmn                 # BPMN 2.0: целевой процесс TO-BE
 ```
 
 ---
 
-## Архитектура (C4 Model)
+## Навигация по уровням C4 Model
 
-| Уровень | Описание | Документация |
+| Уровень | Папка | Содержание |
 | :--- | :--- | :--- |
-| **C4 Level 1 — System Context** | Границы системы, внутренние роли (Администратор, Маркетолог, Оператор колл-центра, Руководитель), Пациент и внешние системы (Легаси МИС, Ollama, Gemini, каналы связи). | [docs/architecture/c4/level1-context.md](docs/architecture/c4/level1-context.md) |
-| **C4 Level 2 — Container Diagram** | Декомпозиция Lambda-платформы: Desktop/File Watcher, FastAPI, MinIO, Kafka, PySpark + Airflow (Batch), Speed Consumer, ClickHouse, PostgreSQL, Superset, Omnichannel Gateway. | [docs/architecture/c4/level2-containers.md](docs/architecture/c4/level2-containers.md) |
-| **C4 Level 3 — Component Diagrams** | Внутренние компоненты `Core & Ingestion API`, `Speed Consumer & PII Guard`, `Batch ETL Engine`, `Desktop App + File Watcher` и `Omnichannel Gateway`. | [docs/architecture/c4/level3-components.md](docs/architecture/c4/level3-components.md) |
-| **C4 Level 4 — Data & Flows** | Модель данных Serving Layer (`ClickHouse` + `PostgreSQL`) и Sequence-поток от выгрузки `.xls` до отправки оффера. | [docs/architecture/c4/level4-data-and-flows.md](docs/architecture/c4/level4-data-and-flows.md) |
-
-Дополнительно: [Обзор архитектуры и ключевые решения](docs/architecture/README.md) · [Процессы BPMN (AS-IS → TO-BE)](docs/diagrams/bpmn/README.md).
+| **Level 1 — Context** | [`context/`](context/README.md) | Границы «Ильфа AI-CRM», внутренние роли, Пациент, Легаси МИС, каналы связи, Ollama и Gemini. |
+| **Level 2 — Container** | [`container/`](container/README.md) | Lambda-архитектура: Desktop/File Watcher, FastAPI, MinIO, Kafka, PySpark + Airflow, Speed Consumer, ClickHouse, PostgreSQL, Superset, Gateway. |
+| **Level 3 — Component** | [`component/`](component/README.md) | Внутренние модули и зависимости `Core API`, `Speed Consumer`, `Batch ETL`, `Desktop App` и `Omnichannel Gateway`. |
+| **Level 4 — Code / Data** | [`code/`](code/README.md) | Физическая ER-модель Serving Layer (`ClickHouse` + `PostgreSQL`), Sequence-поток визита и BPMN-процессы `AS-IS` → `TO-BE`. |
 
 ---
 
