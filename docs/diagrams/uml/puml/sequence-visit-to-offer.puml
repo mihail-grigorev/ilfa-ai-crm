@@ -1,0 +1,50 @@
+@startuml
+autonumber
+
+title Sequence Diagram — Путь визита «№ 104927.xls» от папки до оффера
+
+actor "Сотрудник" as Staff
+participant "Desktop App\n(File Watcher)" as Watcher
+participant "FastAPI\nBackend" as API
+database "ClickHouse\n+ PostgreSQL" as DB
+queue "MinIO (S3)\n+ Kafka" as Bus
+participant "Speed Consumer\n+ PII Guard" as Speed
+participant "Ollama LLM\n(152-ФЗ)" as LLM
+participant "Gateway\n(Bot / .xlsx)" as Gateway
+
+== 1. Ingestion: Авто-подхват .xls (Администратор) ==
+Staff -> Watcher : Выгружает .xls в папку
+Watcher -> API : POST /ingest (.xls)
+API -> API : Валидация + SHA-256
+API -> Bus : MinIO (.xls) + Kafka [visits.raw]
+API --> Watcher : 202 Accepted
+
+== 2. Speed Layer & AI-анализ (Реалтайм) ==
+Bus -> Speed : Событие [visits.raw] + .xls
+activate Speed
+Speed -> Speed : Парсинг .xls + PII Guard (без ФИО)
+Speed -> DB : Запись в ClickHouse (rt_visits)
+Speed -> LLM : Обезличенный профиль и комментарий
+LLM --> Speed : JSON: флаги (DND / коронки) + оффер
+
+alt Флаг Do Not Disturb
+    Speed -> DB : Блокировка контакта (PostgreSQL)
+else Триггер возврата активен
+    Speed -> DB : Сохранить флаги + оффер (Draft)
+end
+deactivate Speed
+
+== 3. Модерация и отправка (Маркетолог) ==
+Staff -> Watcher : Открывает очередь офферов
+Watcher -> API : GET /offers?status=Draft
+API -> DB : Офферы + подстановка ФИО
+DB --> API : Карточка 360° и черновик
+API --> Watcher : Отобразить оффер
+Staff -> Watcher : Нажимает «Одобрить»
+Watcher -> API : POST /offers/{id}/approve
+API -> DB : status = 'Approved'
+API -> Bus : Kafka [offers.approved]
+Bus -> Gateway : Событие [offers.approved]
+Gateway -> DB : Отправка (Bot / .xlsx) -> status = 'Sent'
+
+@enduml

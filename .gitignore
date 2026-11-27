@@ -1,0 +1,36 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Electron / Tauri
+node_modules/
+dist/
+build/
+
+# Local clinic data & exports (152-FZ protection)
+*.xls
+*.xlsx
+*.csv
+*.parquet
+data/
+exports/
+logs/
+*.log

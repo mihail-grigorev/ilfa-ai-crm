@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0"
+                  xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0"
+                  id="Definitions_Ilfa_AsIs"
+                  targetNamespace="http://ilfa.clinic/bpmn/as-is"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.20.0">
+
+  <bpmn:collaboration id="Collaboration_AsIs">
+    <bpmn:participant id="Participant_IlfaAsIs" name="Сеть стоматологических клиник «Ильфа» (Процесс AS-IS)" processRef="Process_AsIs" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_AsIs" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AsIs">
+      <bpmn:lane id="Lane_Marketer" name="Маркетолог">
+        <bpmn:flowNodeRef>StartEvent_Campaign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RequestExport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CollectContacts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_MassMailing</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_PatientResponded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Loss</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Admin" name="Администратор">
+        <bpmn:flowNodeRef>Task_ManualExport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BookAppointment</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_MIS" name="Легаси МИС (облако без API)">
+        <bpmn:flowNodeRef>Task_MISGenerate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SaveInMIS</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Booked</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="StartEvent_Campaign" name="Конец месяца / Запуск рассылки">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_1" />
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_RequestExport" name="Запросить выгрузку визитов">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_ManualExport" name="Вручную выгрузить .xls карточки">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_MISGenerate" name="Сформировать .xls файлы (нет API)">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_CollectContacts" name="Собрать базу вручную (без анализа истории и комментариев)">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_MassMailing" name="Отправить одинаковую массовую рассылку всем">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_PatientResponded" name="Пациент откликнулся?">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="EndEvent_Loss" name="Потеря пациента / Негатив от спама">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:userTask id="Task_BookAppointment" name="Согласовать время и записать пациента">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_SaveInMIS" name="Внести запись в расписание МИС">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_Booked" name="Повторный визит оформлен">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Campaign" targetRef="Task_RequestExport" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_RequestExport" targetRef="Task_ManualExport" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_ManualExport" targetRef="Task_MISGenerate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_MISGenerate" targetRef="Task_CollectContacts" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_CollectContacts" targetRef="Task_MassMailing" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_MassMailing" targetRef="Gateway_PatientResponded" />
+    <bpmn:sequenceFlow id="Flow_7" name="Нет (большинство)" sourceRef="Gateway_PatientResponded" targetRef="EndEvent_Loss" />
+    <bpmn:sequenceFlow id="Flow_8" name="Да" sourceRef="Gateway_PatientResponded" targetRef="Task_BookAppointment" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_BookAppointment" targetRef="Task_SaveInMIS" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_SaveInMIS" targetRef="EndEvent_Booked" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_AsIs">
+    <bpmndi:BPMNPlane id="BPMNPlane_AsIs" bpmnElement="Collaboration_AsIs">
+
+      <bpmndi:BPMNShape id="Participant_IlfaAsIs_di" bpmnElement="Participant_IlfaAsIs" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1060" height="540" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_Marketer_di" bpmnElement="Lane_Marketer" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1030" height="180" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1030" height="180" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Lane_MIS_di" bpmnElement="Lane_MIS" isHorizontal="true">
+        <dc:Bounds x="190" y="440" width="1030" height="180" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="StartEvent_Campaign_di" bpmnElement="StartEvent_Campaign">
+        <dc:Bounds x="242" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="218" y="195" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_RequestExport_di" bpmnElement="Task_RequestExport">
+        <dc:Bounds x="330" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ManualExport_di" bpmnElement="Task_ManualExport" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="330" y="310" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_MISGenerate_di" bpmnElement="Task_MISGenerate" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="330" y="490" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_CollectContacts_di" bpmnElement="Task_CollectContacts" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="500" y="130" width="120" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_MassMailing_di" bpmnElement="Task_MassMailing" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="680" y="130" width="120" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_PatientResponded_di" bpmnElement="Gateway_PatientResponded" isMarkerVisible="true">
+        <dc:Bounds x="865" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="854" y="108" width="72" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_Loss_di" bpmnElement="EndEvent_Loss" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1062" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1036" y="195" width="88" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_BookAppointment_di" bpmnElement="Task_BookAppointment">
+        <dc:Bounds x="840" y="310" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_SaveInMIS_di" bpmnElement="Task_SaveInMIS">
+        <dc:Bounds x="840" y="490" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_Booked_di" bpmnElement="EndEvent_Booked" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1062" y="512" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1036" y="555" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="278" y="170" />
+        <di:waypoint x="330" y="170" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="380" y="210" />
+        <di:waypoint x="380" y="310" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="390" />
+        <di:waypoint x="380" y="490" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="430" y="530" />
+        <di:waypoint x="560" y="530" />
+        <di:waypoint x="560" y="210" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="620" y="170" />
+        <di:waypoint x="680" y="170" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="800" y="170" />
+        <di:waypoint x="865" y="170" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="915" y="170" />
+        <di:waypoint x="1062" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="143" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="890" y="195" />
+        <di:waypoint x="890" y="310" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="898" y="233" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="890" y="390" />
+        <di:waypoint x="890" y="490" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="940" y="530" />
+        <di:waypoint x="1062" y="530" />
+      </bpmndi:BPMNEdge>
+
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

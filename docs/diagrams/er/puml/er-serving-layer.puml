@@ -1,0 +1,129 @@
+@startuml
+title ER-диаграмма Serving Layer — ClickHouse (OLAP) & PostgreSQL (OLTP)
+
+package "ClickHouse (OLAP / Batch + RT Views)" #E8F4FA {
+    entity "dim_patients" as dim_patients {
+        * **patient_id** : String <<PK>>
+        --
+        gender : Nullable(String)
+        first_visit_date : Date
+        last_visit_date : Date
+        total_visits : UInt32
+        ltv_total : Decimal(12,2)
+    }
+
+    entity "v_all_visits (batch_visits + rt_visits)" as v_all_visits {
+        * **visit_id** : UInt64 <<PK>>
+        --
+        * patient_id : String <<FK>>
+        visit_date : Date
+        author : Nullable(String)
+        raw_comment : Nullable(String)
+        is_empty_visit : UInt8
+        total_sum : Decimal(12,2)
+        source_layer : Enum('batch', 'speed')
+        updated_at : DateTime
+    }
+
+    entity "mart_patient_rfm" as mart_patient_rfm {
+        * **patient_id** : String <<PK>>
+        --
+        recency_days : UInt32
+        frequency_count : UInt32
+        monetary_sum : Decimal(12,2)
+        rfm_segment : String
+        calculated_at : DateTime
+    }
+
+    entity "dim_doctors" as dim_doctors {
+        * **doctor_id** : String <<PK>>
+        --
+        doctor_name_clean : String
+        specialization : Nullable(String)
+    }
+
+    entity "dim_services" as dim_services {
+        * **service_id** : String <<PK>>
+        --
+        service_name : String
+        item_type : Enum('service', 'product')
+        category : String
+    }
+
+    entity "fact_visit_items" as fact_visit_items {
+        * **item_id** : UUID <<PK>>
+        --
+        * visit_id : UInt64 <<FK>>
+        * patient_visit_id : BIGINT <<FK>>
+        * doctor_id : String <<FK>>
+        * service_id : String <<FK>>
+        visit_date : Date
+        qty : UInt16
+        price : Decimal(10,2)
+        line_sum : Decimal(12,2)
+    }
+}
+
+package "PostgreSQL (OLTP / App CRM State)" #E8F8EE {
+    entity "patients_profile" as patients_profile {
+        * **patient_id** : VARCHAR(64) <<PK>>
+        --
+        last_name : VARCHAR(128)
+        first_name : VARCHAR(128)
+        phone : VARCHAR(32)
+        gender : VARCHAR(16)
+        rfm_segment : VARCHAR(64)
+        ltv_total : NUMERIC(12,2)
+        admin_notes : TEXT
+        updated_at : TIMESTAMP
+    }
+
+    entity "export_logs" as export_logs {
+        * **export_id** : UUID <<PK>>
+        --
+        report_type : VARCHAR(64)
+        created_by_role : VARCHAR(64)
+        rows_count : INT
+        file_path : VARCHAR(255)
+        created_at : TIMESTAMP
+    }
+
+    entity "patient_flags" as patient_flags {
+        * **flag_id** : UUID <<PK>>
+        --
+        * patient_id : VARCHAR(64) <<FK>>
+        * source_visit_id : BIGINT
+        do_not_disturb_until : DATE
+        needs_hygiene : BOOLEAN
+        unfinished_treatment : BOOLEAN
+        financial_balance : NUMERIC(10,2)
+        inferred_context : VARCHAR(255)
+        extracted_at : TIMESTAMP
+    }
+
+    entity "ai_offers" as ai_offers {
+        * **offer_id** : UUID <<PK>>
+        --
+        * patient_id : VARCHAR(64) <<FK>>
+        llm_provider : VARCHAR(32)
+        anonymized_prompt : TEXT
+        offer_text : TEXT
+        call_script : TEXT
+        channel : VARCHAR(32)
+        status : VARCHAR(32)
+        created_at : TIMESTAMP
+        approved_at : TIMESTAMP
+    }
+}
+
+dim_patients ||--o{ v_all_visits
+dim_patients ||--|| mart_patient_rfm
+v_all_visits ||--o{ fact_visit_items
+dim_doctors ||--o{ fact_visit_items
+dim_services ||--o{ fact_visit_items
+
+dim_patients .. patients_profile : "Sync by patient_id"
+patients_profile ||--o{ patient_flags
+patients_profile ||--o{ ai_offers
+
+@enduml

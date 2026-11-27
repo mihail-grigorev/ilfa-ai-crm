@@ -1,0 +1,41 @@
+@startuml
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Component Diagram (C4 Level 3) — Speed Consumer & PII Guard (152-ФЗ)
+
+ContainerQueue(kafka, "Event Bus", "Apache Kafka", "Топик visits.raw")
+ContainerDb(minio, "Object Storage", "MinIO (S3)", "Сырые .xls файлы визитов")
+ContainerDb(clickhouse, "Analytical DWH", "ClickHouse", "Таблица rt_visits / fact_visit_items")
+ContainerDb(postgres, "Operational DB", "PostgreSQL", "patients_profile, patient_flags, ai_offers")
+System_Ext(ollama, "Локальная LLM (Ollama)", "Локальный инференс в контуре 152-ФЗ")
+System_Ext(gemini, "Облачная LLM (Gemini)", "Внешний fallback строго без ПДн")
+
+Container_Boundary(speed_consumer, "Speed Consumer [Python / Spark Streaming]") {
+    Component(kafka_sub, "Kafka Consumer", "aiokafka / Spark Streaming", "Подписка на visits.raw с гарантией at-least-once")
+    Component(xls_parser, "Single-Visit XLS Parser", "xlrd / openpyxl", "Парсинг карточки визита (№, дата, врач, услуги, суммы, raw_comment)")
+    Component(rt_writer, "ClickHouse RT Writer", "clickhouse-connect", "Запись оперативного визита в rt_visits (source_layer='speed')")
+    Component(pii_guard, "PII Guard (152-ФЗ)", "Regex + NER / Masking", "Удаление и токенизация ФИО, телефонов, адресов и дат рождения до вызова LLM")
+    Component(llm_router, "LLM Client & Fallback Router", "httpx / JSON Schema", "Primary: Ollama (Local REST); Fallback: Gemini (только после подтверждения PII-очистки)")
+    Component(rule_engine, "DND & Return Trigger Engine", "Domain Rules", "Проверка флага do_not_disturb_until и триггеров возврата (гигиена, коронки, незавершённое лечение)")
+    Component(pg_writer, "PostgreSQL State Writer", "asyncpg / SQLAlchemy", "Upsert patients_profile, сохранение patient_flags и черновика ai_offers (status='Draft')")
+}
+
+Rel(kafka, kafka_sub, "Событие [visits.raw]")
+Rel(kafka_sub, xls_parser, "Ключ файла в S3")
+Rel(xls_parser, minio, "Чтение .xls")
+
+Rel(xls_parser, rt_writer, "Структурированные данные визита")
+Rel(rt_writer, clickhouse, "INSERT INTO rt_visits")
+
+Rel(xls_parser, pii_guard, "Контекст профиля и raw_comment")
+Rel(pii_guard, llm_router, "Строго обезличенный промпт (anonymized_prompt)")
+Rel(llm_router, ollama, "Local REST (контур 152-ФЗ)")
+Rel(llm_router, gemini, "HTTPS Fallback (только без PII)")
+
+Rel(llm_router, rule_engine, "JSON: флаги (DND, needs_hygiene, unfinished_treatment) + оффер")
+Rel(rule_engine, pg_writer, "Блокировка DND или сохранение Draft-оффера")
+Rel(pg_writer, postgres, "Write patients_profile, patient_flags, ai_offers")
+
+@enduml

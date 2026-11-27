@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definitions_Ilfa_ToBe" targetNamespace="http://ilfa.clinic/bpmn/to-be" exporter="Camunda Modeler" exporterVersion="4.11.1">
+  <bpmn:collaboration id="Collaboration_ToBe">
+    <bpmn:participant id="Participant_IlfaToBe" name="Сеть клиник «Ильфа» + «Ильфа AI-CRM» (Процесс TO-BE)" processRef="Process_ToBe" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ToBe" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_ToBe">
+      <bpmn:lane id="Lane_AdminMIS" name="Администратор / Легаси МИС">
+        <bpmn:flowNodeRef>StartEvent_VisitDone</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ExportXLS</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_LambdaDE" name="Lambda DE (MinIO, Kafka, Spark, ClickHouse)">
+        <bpmn:flowNodeRef>Task_FileWatcher</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Lambda</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BatchETL</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_BatchDone</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SpeedConsumer</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AISecurity" name="AI &#38; Security (PII Guard 152-ФЗ, Ollama)">
+        <bpmn:flowNodeRef>Task_PIIGuardNLP</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_DND</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Trigger</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_ProfileUpdated</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_GenerateOffer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BlockDND</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_DND</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Marketer" name="Маркетолог">
+        <bpmn:flowNodeRef>Task_ModerateOffer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Channel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VIPList</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_MassSend</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_PatientReply</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Operator" name="Оператор колл-центра">
+        <bpmn:flowNodeRef>Task_CallPatient</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BookInMIS</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_ROI</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_VisitDone" name="Завершён приём пациента в МИС">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_ExportXLS" name="Выгрузить .xls в локальную папку">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_FileWatcher" name="File Watcher: загрузка в MinIO + Kafka (visits.raw)">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Gateway_Lambda" name="Lambda-ветвление">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4_Batch</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5_Speed</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_BatchETL" name="Batch (ночью): Airflow + PySpark → RFM, LTV, ClickHouse">
+      <bpmn:incoming>Flow_4_Batch</bpmn:incoming>
+      <bpmn:outgoing>Flow_6_BatchEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_BatchDone" name="Витрины BI (Superset) обновлены">
+      <bpmn:incoming>Flow_6_BatchEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_SpeedConsumer" name="Speed (реалтайм): парсинг 1 .xls → ClickHouse (rt_visits)">
+      <bpmn:incoming>Flow_5_Speed</bpmn:incoming>
+      <bpmn:outgoing>Flow_7_ToAI</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_PIIGuardNLP" name="PII Guard (152-ФЗ) + Ollama NLP: извлечение флагов">
+      <bpmn:incoming>Flow_7_ToAI</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_DND" name="Флаг «Do Not Disturb»?">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9_DNDYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10_DNDNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_Trigger" name="Сработал триггер возврата?">
+      <bpmn:incoming>Flow_10_DNDNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_12_TrigNo</bpmn:outgoing>
+      <bpmn:outgoing>Flow_13_TrigYes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_ProfileUpdated" name="Профиль 360° обновлён">
+      <bpmn:incoming>Flow_12_TrigNo</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_GenerateOffer" name="Ollama: генерация оффера + скрипта (Draft)">
+      <bpmn:incoming>Flow_13_TrigYes</bpmn:incoming>
+      <bpmn:outgoing>Flow_14_ToMarketer</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_ModerateOffer" name="Human-in-the-Loop: проверка и одобрение (Approved)">
+      <bpmn:incoming>Flow_14_ToMarketer</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Channel" name="Сегмент VIP / сложное лечение?">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16_VIP</bpmn:outgoing>
+      <bpmn:outgoing>Flow_17_Mass</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_VIPList" name="Сформировать лист обзвона (.xlsx) и задачу со скриптом">
+      <bpmn:incoming>Flow_16_VIP</bpmn:incoming>
+      <bpmn:outgoing>Flow_18_VIPToOp</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_MassSend" name="Kafka (offers.approved) → Telegram / WhatsApp / .xlsx">
+      <bpmn:incoming>Flow_17_Mass</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Event_PatientReply" name="Получен отклик / заявка пациента">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20_ReplyToOp</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_1" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_CallPatient" name="Позвонить по AI-скрипту и подтвердить время">
+      <bpmn:incoming>Flow_18_VIPToOp</bpmn:incoming>
+      <bpmn:incoming>Flow_20_ReplyToOp</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_BookInMIS" name="Внести запись в Легаси МИС и отметить статус в CRM">
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_ROI" name="Пациент возвращён (ROI зафиксирован в Superset)">
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_VisitDone" targetRef="Task_ExportXLS" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_ExportXLS" targetRef="Task_FileWatcher" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_FileWatcher" targetRef="Gateway_Lambda" />
+    <bpmn:sequenceFlow id="Flow_4_Batch" name="Batch" sourceRef="Gateway_Lambda" targetRef="Task_BatchETL" />
+    <bpmn:sequenceFlow id="Flow_5_Speed" name="Speed" sourceRef="Gateway_Lambda" targetRef="Task_SpeedConsumer" />
+    <bpmn:sequenceFlow id="Flow_6_BatchEnd" sourceRef="Task_BatchETL" targetRef="EndEvent_BatchDone" />
+    <bpmn:sequenceFlow id="Flow_7_ToAI" sourceRef="Task_SpeedConsumer" targetRef="Task_PIIGuardNLP" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_PIIGuardNLP" targetRef="Gateway_DND" />
+    <bpmn:sequenceFlow id="Flow_9_DNDYes" name="Да" sourceRef="Gateway_DND" targetRef="Task_BlockDND" />
+    <bpmn:sequenceFlow id="Flow_10_DNDNo" name="Нет" sourceRef="Gateway_DND" targetRef="Gateway_Trigger" />
+    <bpmn:sequenceFlow id="Flow_11_DNDEnd" sourceRef="Task_BlockDND" targetRef="EndEvent_DND" />
+    <bpmn:sequenceFlow id="Flow_12_TrigNo" name="Нет" sourceRef="Gateway_Trigger" targetRef="EndEvent_ProfileUpdated" />
+    <bpmn:sequenceFlow id="Flow_13_TrigYes" name="Да" sourceRef="Gateway_Trigger" targetRef="Task_GenerateOffer" />
+    <bpmn:sequenceFlow id="Flow_14_ToMarketer" sourceRef="Task_GenerateOffer" targetRef="Task_ModerateOffer" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_ModerateOffer" targetRef="Gateway_Channel" />
+    <bpmn:sequenceFlow id="Flow_16_VIP" name="Да (VIP)" sourceRef="Gateway_Channel" targetRef="Task_VIPList" />
+    <bpmn:sequenceFlow id="Flow_17_Mass" name="Нет (Массовый)" sourceRef="Gateway_Channel" targetRef="Task_MassSend" />
+    <bpmn:sequenceFlow id="Flow_18_VIPToOp" sourceRef="Task_VIPList" targetRef="Task_CallPatient" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_MassSend" targetRef="Event_PatientReply" />
+    <bpmn:sequenceFlow id="Flow_20_ReplyToOp" sourceRef="Event_PatientReply" targetRef="Task_CallPatient" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_CallPatient" targetRef="Task_BookInMIS" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_BookInMIS" targetRef="EndEvent_ROI" />
+    <bpmn:serviceTask id="Task_BlockDND" name="Блокировка контакта до даты из комментария">
+      <bpmn:incoming>Flow_9_DNDYes</bpmn:incoming>
+      <bpmn:outgoing>Flow_11_DNDEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_DND" name="Контакт отложен (защита лояльности)">
+      <bpmn:incoming>Flow_11_DNDEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ToBe">
+    <bpmndi:BPMNPlane id="BPMNPlane_ToBe" bpmnElement="Collaboration_ToBe">
+      <bpmndi:BPMNShape id="Participant_IlfaToBe_di" bpmnElement="Participant_IlfaToBe" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1780" height="1000" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Operator_di" bpmnElement="Lane_Operator" isHorizontal="true">
+        <dc:Bounds x="190" y="920" width="1750" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Marketer_di" bpmnElement="Lane_Marketer" isHorizontal="true">
+        <dc:Bounds x="190" y="700" width="1750" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AISecurity_di" bpmnElement="Lane_AISecurity" isHorizontal="true">
+        <dc:Bounds x="190" y="480" width="1750" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_LambdaDE_di" bpmnElement="Lane_LambdaDE" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1750" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AdminMIS_di" bpmnElement="Lane_AdminMIS" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1750" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="1800" y="1000" />
+        <di:waypoint x="1852" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="1630" y="1000" />
+        <di:waypoint x="1680" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_ReplyToOp_di" bpmnElement="Flow_20_ReplyToOp">
+        <di:waypoint x="1570" y="873" />
+        <di:waypoint x="1570" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="1500" y="855" />
+        <di:waypoint x="1552" y="855" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_VIPToOp_di" bpmnElement="Flow_18_VIPToOp">
+        <di:waypoint x="1500" y="745" />
+        <di:waypoint x="1530" y="745" />
+        <di:waypoint x="1530" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_Mass_di" bpmnElement="Flow_17_Mass">
+        <di:waypoint x="1290" y="795" />
+        <di:waypoint x="1290" y="855" />
+        <di:waypoint x="1370" y="855" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1295" y="837" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_VIP_di" bpmnElement="Flow_16_VIP">
+        <di:waypoint x="1315" y="770" />
+        <di:waypoint x="1340" y="770" />
+        <di:waypoint x="1340" y="745" />
+        <di:waypoint x="1370" y="745" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1318" y="725" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1210" y="770" />
+        <di:waypoint x="1265" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_ToMarketer_di" bpmnElement="Flow_14_ToMarketer">
+        <di:waypoint x="1145" y="580" />
+        <di:waypoint x="1145" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_TrigYes_di" bpmnElement="Flow_13_TrigYes">
+        <di:waypoint x="1015" y="540" />
+        <di:waypoint x="1080" y="540" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1040" y="522" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_TrigNo_di" bpmnElement="Flow_12_TrigNo">
+        <di:waypoint x="990" y="565" />
+        <di:waypoint x="990" y="627" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="998" y="588" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_DNDEnd_di" bpmnElement="Flow_11_DNDEnd">
+        <di:waypoint x="825" y="645" />
+        <di:waypoint x="854" y="645" />
+        <di:waypoint x="854" y="620" />
+        <di:waypoint x="882" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_DNDNo_di" bpmnElement="Flow_10_DNDNo">
+        <di:waypoint x="845" y="540" />
+        <di:waypoint x="965" y="540" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="895" y="522" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_DNDYes_di" bpmnElement="Flow_9_DNDYes">
+        <di:waypoint x="804" y="549" />
+        <di:waypoint x="770" y="570" />
+        <di:waypoint x="770" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="779" y="566" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="740" y="540" />
+        <di:waypoint x="795" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_ToAI_di" bpmnElement="Flow_7_ToAI">
+        <di:waypoint x="675" y="455" />
+        <di:waypoint x="675" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_BatchEnd_di" bpmnElement="Flow_6_BatchEnd">
+        <di:waypoint x="740" y="310" />
+        <di:waypoint x="802" y="310" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_Speed_di" bpmnElement="Flow_5_Speed">
+        <di:waypoint x="530" y="395" />
+        <di:waypoint x="530" y="420" />
+        <di:waypoint x="610" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="550" y="402" width="34" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_Batch_di" bpmnElement="Flow_4_Batch">
+        <di:waypoint x="530" y="345" />
+        <di:waypoint x="530" y="310" />
+        <di:waypoint x="610" y="310" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="550" y="292" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="450" y="370" />
+        <di:waypoint x="505" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="390" y="210" />
+        <di:waypoint x="390" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="278" y="170" />
+        <di:waypoint x="330" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="StartEvent_VisitDone_di" bpmnElement="StartEvent_VisitDone">
+        <dc:Bounds x="242" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="218" y="195" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ExportXLS_di" bpmnElement="Task_ExportXLS">
+        <dc:Bounds x="330" y="130" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FileWatcher_di" bpmnElement="Task_FileWatcher">
+        <dc:Bounds x="330" y="330" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Lambda_di" bpmnElement="Gateway_Lambda">
+        <dc:Bounds x="505" y="345" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="485" y="402" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BatchETL_di" bpmnElement="Task_BatchETL">
+        <dc:Bounds x="610" y="275" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_BatchDone_di" bpmnElement="EndEvent_BatchDone">
+        <dc:Bounds x="802" y="292" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="778" y="335" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SpeedConsumer_di" bpmnElement="Task_SpeedConsumer">
+        <dc:Bounds x="610" y="385" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PIIGuardNLP_di" bpmnElement="Task_PIIGuardNLP" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="610" y="500" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DND_di" bpmnElement="Gateway_DND" isMarkerVisible="true" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="795" y="515" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="783" y="485" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Trigger_di" bpmnElement="Gateway_Trigger" isMarkerVisible="true">
+        <dc:Bounds x="965" y="515" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="948" y="485" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ProfileUpdated_di" bpmnElement="EndEvent_ProfileUpdated">
+        <dc:Bounds x="972" y="627" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="668" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_GenerateOffer_di" bpmnElement="Task_GenerateOffer">
+        <dc:Bounds x="1080" y="500" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ModerateOffer_di" bpmnElement="Task_ModerateOffer" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1080" y="730" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Channel_di" bpmnElement="Gateway_Channel" isMarkerVisible="true">
+        <dc:Bounds x="1265" y="745" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1248" y="710" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_VIPList_di" bpmnElement="Task_VIPList">
+        <dc:Bounds x="1370" y="710" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MassSend_di" bpmnElement="Task_MassSend">
+        <dc:Bounds x="1370" y="820" width="130" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_PatientReply_di" bpmnElement="Event_PatientReply">
+        <dc:Bounds x="1552" y="837" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1595" y="838" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CallPatient_di" bpmnElement="Task_CallPatient">
+        <dc:Bounds x="1510" y="960" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BookInMIS_di" bpmnElement="Task_BookInMIS">
+        <dc:Bounds x="1680" y="960" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ROI_di" bpmnElement="EndEvent_ROI" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1852" y="982" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1826" y="1025" width="88" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BlockDND_di" bpmnElement="Task_BlockDND">
+        <dc:Bounds x="715" y="610" width="110" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_DND_di" bpmnElement="EndEvent_DND">
+        <dc:Bounds x="882" y="602" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="857" y="643" width="86" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

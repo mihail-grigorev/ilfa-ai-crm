@@ -1,0 +1,46 @@
+@startuml
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Component Diagram (C4 Level 3) — Core & Ingestion API (FastAPI)
+
+Container(desktop_app, "Desktop App + File Watcher", "Electron/Tauri, React", "UI сотрудников и локальный наблюдатель .xls")
+ContainerDb(minio, "Object Storage", "MinIO (S3)", "Хранилище сырых .xls и экспорта")
+ContainerQueue(kafka, "Event Bus", "Apache Kafka", "visits.raw, offers.approved")
+ContainerDb(postgres, "Operational DB", "PostgreSQL", "Профили 360°, флаги DND, ai_offers, export_logs")
+ContainerDb(clickhouse, "Analytical DWH", "ClickHouse", "v_all_visits, dim_patients, mart_patient_rfm")
+
+Container_Boundary(core_api, "Core & Ingestion API [Python, FastAPI]") {
+    Component(auth_mw, "Auth & RBAC Middleware", "FastAPI Dependency / JWT", "Разграничение ролей: Администратор, Маркетолог, Оператор, Руководитель")
+    Component(ingest_ctrl, "Ingestion Router", "POST /ingest", "Приём .xls от File Watcher, возврат 202 Accepted")
+    Component(hash_dedup, "Validator & SHA-256 Deduplicator", "Python hashlib / openpyxl", "Проверка структуры .xls и защита от повторной загрузки файла")
+    Component(s3_adapter, "MinIO S3 Adapter", "boto3 / minio-py", "Сохранение исходных .xls и сгенерированных .xlsx отчётов")
+    Component(kafka_pub, "Kafka Event Producer", "aiokafka", "Публикация visits.raw и offers.approved")
+    Component(crm_service, "CRM 360° Query Service", "SQLAlchemy + clickhouse-connect", "Агрегация карточки пациента (ФИО из PostgreSQL + визиты/RFM из ClickHouse)")
+    Component(moderation_ctrl, "Offers Moderation Controller", "GET /offers, POST /offers/{id}/approve", "Очередь Draft-офферов, Human-in-the-Loop одобрение/отклонение")
+    Component(export_service, "Report & Call-List Exporter", "openpyxl / pandas", "Формирование .xlsx листов обзвона VIP и финотчётов, запись в export_logs")
+}
+
+Rel(desktop_app, auth_mw, "HTTPS / REST JSON")
+Rel(auth_mw, ingest_ctrl, "Загрузка .xls")
+Rel(auth_mw, crm_service, "Запрос профиля 360°")
+Rel(auth_mw, moderation_ctrl, "Модерация офферов")
+Rel(auth_mw, export_service, "Выгрузка .xlsx")
+
+Rel(ingest_ctrl, hash_dedup, "Валидация и хэширование")
+Rel(hash_dedup, s3_adapter, "Загрузка сырого .xls")
+Rel(s3_adapter, minio, "PutObject (.xls / .xlsx)")
+Rel(ingest_ctrl, kafka_pub, "Событие о новом визите")
+Rel(kafka_pub, kafka, "Produce [visits.raw] / [offers.approved]")
+
+Rel(crm_service, postgres, "Чтение ФИО, телефонов, флагов DND")
+Rel(crm_service, clickhouse, "Чтение истории визитов, LTV, RFM")
+
+Rel(moderation_ctrl, postgres, "Чтение Draft + обновление status = Approved")
+Rel(moderation_ctrl, kafka_pub, "Триггер отправки оффера")
+
+Rel(export_service, postgres, "Логирование в export_logs, чтение скриптов")
+Rel(export_service, s3_adapter, "Архивация выгрузок")
+
+@enduml

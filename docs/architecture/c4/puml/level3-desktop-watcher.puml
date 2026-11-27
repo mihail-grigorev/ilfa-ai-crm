@@ -1,0 +1,41 @@
+@startuml
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Component Diagram (C4 Level 3) — Desktop App + File Watcher
+
+Person(admin, "Администратор", "Выгружает .xls из Легаси МИС в локальную папку")
+Person(marketer, "Маркетолог", "Модерирует офферы, выгружает .xlsx")
+Person(operator, "Оператор колл-центра", "Берёт заявки и листы обзвона с AI-скриптами")
+Person(director, "Руководитель", "Смотрит BI-дашборды и финотчёты")
+
+System_Ext(legacy_mis, "Легаси МИС «Ильфа»", "Локальная папка выгрузки .xls")
+Container(core_api, "Core & Ingestion API", "Python, FastAPI", "REST API, загрузка .xls, модерация, экспорт")
+Container(superset, "BI Platform", "Apache Superset", "Дашборды экономики, RFM и ROI")
+
+Container_Boundary(desktop_app, "Desktop App + File Watcher [Electron/Tauri, React]") {
+    Component(watcher, "Local File Watcher", "Rust notify / Chokidar", "Мониторинг папки выгрузок МИС, локальный retry-буфер при потере сети")
+    Component(uploader, "Ingestion Sync Client", "HTTP Multipart Client", "Отправка новых .xls на POST /ingest")
+    Component(crm_ui, "CRM 360° Workspace", "React UI", "Карточка пациента: история визитов, LTV, флаги (DND, гигиена, коронки)")
+    Component(moderation_ui, "Offer Moderation Queue", "React UI", "Human-in-the-Loop экран проверки, редактирования и одобрения Draft-офферов")
+    Component(calllist_ui, "Call-Center & Export View", "React UI", "Листы обзвона VIP со скриптами звонка и выгрузка .xlsx")
+    Component(bi_embed, "Embedded BI Frame", "Superset Guest Token / WebView", "Отображение аналитических дашбордов Superset")
+}
+
+Rel(admin, legacy_mis, "Сохраняет .xls в папку")
+Rel(legacy_mis, watcher, "Событие создания файла .xls")
+Rel(watcher, uploader, "Путь к файлу")
+Rel(uploader, core_api, "POST /ingest (.xls)")
+
+Rel(marketer, crm_ui, "Просмотр профиля 360°")
+Rel(marketer, moderation_ui, "Одобрение офферов")
+Rel(operator, calllist_ui, "Заявки и AI-скрипты")
+Rel(director, bi_embed, "BI, LTV, ROI")
+
+Rel(crm_ui, core_api, "REST / JSON")
+Rel(moderation_ui, core_api, "GET /offers, POST /offers/{id}/approve")
+Rel(calllist_ui, core_api, "Загрузка .xlsx и обновление статусов")
+Rel(bi_embed, superset, "HTTPS / Embedded Dashboard")
+
+@enduml
