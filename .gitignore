@@ -23,7 +23,9 @@ venv/
 # Node / Electron / Tauri
 node_modules/
 dist/
+dist-electron/
 build/
+watch_folder/
 
 # Local clinic data & exports (152-FZ protection)
 *.xls

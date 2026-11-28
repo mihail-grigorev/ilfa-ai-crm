@@ -19,7 +19,12 @@
 │   ├── UML_Sequence.png           # Sequence-диаграмма пути визита № 104927.xls
 │   ├── level2b.bpmn               # Бизнес-процесс TO-BE (BPMN 2.0)
 │   └── level3a.bpmn               # Бизнес-процесс AS-IS (BPMN 2.0)
-└── code/                          # Исходный код (резерв под реализацию)
+└── code/                          # C4 Level 4 — Реализация приложения
+    ├── backend/                   # FastAPI, Auth/RBAC, PII Guard (152-ФЗ), ETL, Exports
+    ├── frontend/                  # React + Vite + Tailwind + Electron (chokidar File Watcher)
+    ├── docker-compose.yml         # PostgreSQL 16, ClickHouse, Backend, Frontend
+    ├── .env.example               # Шаблон переменных окружения
+    └── CHECKLIST.md               # План реализации и журнал проверок
 ```
 
 ---
@@ -33,23 +38,52 @@
 
 ### 2. Container Diagram (`container/`)
 Декомпозиция системы по **Lambda-архитектуре**:
-- **Ingestion & Edge:** `Desktop App + File Watcher` (Electron/Tauri, React) → `Core & Ingestion API` (Python, FastAPI) → `MinIO (S3)` + `Apache Kafka` (`visits.raw`, `offers.approved`).
-- **Speed Layer:** `Speed Consumer` (Python / Spark Streaming) — парсинг одиночного `.xls`, запись в `ClickHouse (rt_visits)`, `PII Guard` (152-ФЗ), вызов LLM, сохранение флагов `Do Not Disturb` и черновиков `Draft` в `PostgreSQL`.
-- **Batch Layer:** `Apache Airflow` + `PySpark` — ночной пересчёт всех `.xls` / Parquet, расчёт `RFM` и `LTV`, обновление `batch_visits` в `ClickHouse` и профилей в `PostgreSQL`.
-- **Serving & Delivery:** `ClickHouse` (OLAP), `PostgreSQL` (OLTP), `Apache Superset` (BI-дашборды), `Omnichannel Gateway` (Python, `aiogram`).
+- **Ingestion & Edge:** `Desktop App + File Watcher` (Electron, React, `chokidar`) → `Core & Ingestion API` (Python, FastAPI) → `Apache Kafka` / `ClickHouse` / `PostgreSQL`.
+- **Speed Layer:** парсинг одиночного `.xls` / `.xlsx` / `.zip`, запись в `ClickHouse (rt_visits)`, `PII Guard` (152-ФЗ), вызов LLM (`Ollama` + rule-based fallback), сохранение флагов `Do Not Disturb` и черновиков `Draft` в `PostgreSQL`.
+- **Batch Layer:** пересчёт `RFM` и `LTV`, объединение `batch_visits + rt_visits` в `v_all_visits` и синхронизация профилей в `PostgreSQL`.
+- **Serving & Workspaces:** `ClickHouse` (OLAP), `PostgreSQL` (OLTP), веб-интерфейс и Electron Desktop (CRM 360°, модерация офферов, колл-центр, аналитика ROI).
 
 ![Container Diagram (C4 Level 2)](container/level2.png)
 
 ### 3. Детальные схемы и процессы (`component/`)
-- **ER-модель Serving Layer** ([`component/ER-DIAGRAM.png`](component/ER-DIAGRAM.png)):
-  - **ClickHouse (OLAP):** `dim_patients`, `v_all_visits` (`batch_visits + rt_visits`), `mart_patient_rfm`, `dim_doctors`, `dim_services`, `fact_visit_items`.
-  - **PostgreSQL (OLTP):** `patients_profile` (связь по `patient_id`), `patient_flags`, `ai_offers`, `export_logs`.
-- **UML Sequence** ([`component/UML_Sequence.png`](component/UML_Sequence.png)): сквозной путь визита `№ 104927.xls` от выгрузки в папку до модерации (`Draft` → `Approved`) и отправки (`Sent`).
-- **BPMN 2.0 процессы:** [`component/level3a.bpmn`](component/level3a.bpmn) (`AS-IS`) → [`component/level2b.bpmn`](component/level2b.bpmn) (`TO-BE`).
+- **ER-модель Serving Layer** ([`component/ER-DIAGRAM.png`](component/ER-DIAGRAM.png))
+- **UML Sequence** ([`component/UML_Sequence.png`](component/UML_Sequence.png))
+- **BPMN 2.0 процессы:** [`component/level3a.bpmn`](component/level3a.bpmn) (`AS-IS`) → [`component/level2b.bpmn`](component/level2b.bpmn) (`TO-BE`)
 
 ![ER-диаграмма Serving Layer](component/ER-DIAGRAM.png)
 
 ![Sequence Diagram](component/UML_Sequence.png)
 
-### 4. Исходный код (`code/`)
-Папка [`code/`](code/) зарезервирована под дальнейшую реализацию сервисов и на текущем этапе пуста.
+---
+
+### 4. Веб-приложение и Electron Desktop (`code/`)
+
+#### Запуск серверной части и веб-версии (Docker)
+```bash
+cd code
+docker compose up -d --build
+```
+- **Frontend UI:** http://localhost:3000
+- **Backend Swagger (`/docs`):** http://localhost:18000/docs
+- **PostgreSQL:** `localhost:15432` (`ilfa_crm`)
+- **ClickHouse HTTP:** `localhost:8123` (`ilfa_dwh`)
+
+#### Запуск Desktop-приложения (Electron + `chokidar` File Watcher)
+```bash
+cd code/frontend
+npm install
+npm run electron:start   # сборка и запуск в Electron
+# или для разработки:
+npm run electron:dev
+```
+При запуске Electron автоматически отслеживается папка `code/watch_folder` (`chokidar`): новые `.xls`, `.xlsx` и `.zip`-архивы отправляются на `POST http://localhost:18000/api/v1/ingest` после входа администратора или руководителя (до входа файлы ставятся в очередь). Также поддерживается массовая загрузка `.zip`-архивов и нескольких файлов через Drag-and-Drop.
+
+#### Демо-аккаунты (пароль для всех: `ilfa2026`)
+| Роль | Email | Доступные разделы |
+| :--- | :--- | :--- |
+| Администратор (`admin`) | `admin@ilfa.ru` | Загрузка `.xls`/`.zip`, Пациенты 360°, Пользователи |
+| Маркетолог (`marketer`) | `marketer@ilfa.ru` | Пациенты 360°, Модерация офферов (`.xlsx`) |
+| Оператор (`operator`) | `operator@ilfa.ru` | Пациенты 360°, Колл-центр (`.xlsx`) |
+| Руководитель (`director`) | `director@ilfa.ru` | Полный доступ + Аналитика ROI и финансы (`.xlsx`) |
+
+Чек-лист реализации и проверок: [`code/CHECKLIST.md`](code/CHECKLIST.md).
