@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest, downloadExcelFile } from '../api';
+import { formatPatientName } from '@/lib/utils';
 import { CallCenterSummary, CallTask } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -561,7 +562,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-sm text-[var(--text-primary)] truncate">
-                        {t.patient_name || t.patient_id}
+                        {formatPatientName(t.patient_name, t.patient_id)}
                       </span>
                       <Badge
                         variant="outline"
@@ -639,7 +640,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                        {selectedTask.patient_name || selectedTask.patient_id}
+                        {formatPatientName(selectedTask.patient_name, selectedTask.patient_id)}
                       </h3>
                       <Badge variant="outline" className={`text-[11px] ${STATUS_BADGE[selectedTask.status]}`}>
                         {selectedTask.status}

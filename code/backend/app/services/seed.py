@@ -5,38 +5,27 @@ from app.services.auth import hash_password
 
 
 def seed_initial_data(db: Session):
-    """Seeds only the 4 demo RBAC accounts; clinical data comes exclusively from user uploads."""
-    if db.query(User).count() == 0:
-        demo_pass = hash_password("ilfa2026")
-        demo_users = [
-            User(
-                email="admin@ilfa.ru",
-                full_name="Елена Воронова",
-                password_hash=demo_pass,
-                role="admin",
-                is_active=True,
-            ),
-            User(
-                email="marketer@ilfa.ru",
-                full_name="Анна Киселёва",
-                password_hash=demo_pass,
-                role="marketer",
-                is_active=True,
-            ),
-            User(
-                email="operator@ilfa.ru",
-                full_name="Дмитрий Морозов",
-                password_hash=demo_pass,
-                role="operator",
-                is_active=True,
-            ),
-            User(
-                email="director@ilfa.ru",
-                full_name="Михаил Ильин",
-                password_hash=demo_pass,
-                role="director",
-                is_active=True,
-            ),
-        ]
-        db.add_all(demo_users)
+    """Seeds the 3 demo RBAC accounts (admin, operator, director) if missing."""
+    demo_pass = hash_password("ilfa2026")
+    demo_users = [
+        ("admin@ilfa.ru", "Елена Воронова", "admin"),
+        ("operator@ilfa.ru", "Дмитрий Морозов", "operator"),
+        ("director@ilfa.ru", "Михаил Ильин", "director"),
+    ]
+    existing_emails = {row[0] for row in db.query(User.email).all()}
+    added = False
+    for email, full_name, role in demo_users:
+        if email not in existing_emails:
+            db.add(
+                User(
+                    email=email,
+                    full_name=full_name,
+                    password_hash=demo_pass,
+                    role=role,
+                    is_active=True,
+                    is_verified=True,
+                )
+            )
+            added = True
+    if added:
         db.commit()

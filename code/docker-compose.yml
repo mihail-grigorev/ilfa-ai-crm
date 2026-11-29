@@ -4,16 +4,16 @@ services:
     container_name: ilfa-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-ilfa_crm}
-      POSTGRES_USER: ${POSTGRES_USER:-ilfa_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ilfa_pg_secret}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "15432:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/sql/postgres_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ilfa_admin} -d ${POSTGRES_DB:-ilfa_crm}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,13 +23,13 @@ services:
     container_name: ilfa-clickhouse
     restart: unless-stopped
     environment:
-      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-ilfa_dwh}
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-ilfa_ch}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-ilfa_ch_secret}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     ports:
-      - "8123:8123"
-      - "9000:9000"
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
     volumes:
       - clickhouse_data:/var/lib/clickhouse
       - ./backend/sql/clickhouse_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
@@ -39,6 +39,14 @@ services:
       timeout: 5s
       retries: 12
       start_period: 15s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ilfa-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
   backend:
     build:
@@ -51,12 +59,14 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "18000:8000"
+      - "127.0.0.1:18000:8000"
     depends_on:
       postgres:
         condition: service_healthy
       clickhouse:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 10s

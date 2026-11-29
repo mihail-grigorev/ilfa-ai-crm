@@ -1,5 +1,4 @@
-from datetime import date, datetime
-import hashlib
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import settings
 from app.db.clickhouse import get_ch_client
 from app.db.postgres import get_db
-from app.models import AiOffer, CallTask, PatientFlag, PatientProfile, User
+from app.models import AiOffer, CallTask, PatientFlag, PatientProfile, User, VerificationCode
 from app.schemas import (
     CallTaskOut,
     OfferOut,
@@ -18,14 +17,25 @@ from app.schemas import (
     PatientFlagOut,
     PatientSummaryOut,
     PatientUpdateRequest,
+    RequestDeleteResponse,
     VisitItemOut,
     VisitOut,
 )
-from app.services.auth import get_current_user
+from app.services.auth import (
+    generate_6digit_code,
+    get_current_user,
+    hash_verification_code,
+    require_roles,
+    verify_code_hash,
+)
 from app.services.llm_service import analyze_visit_with_llm
-from app.services.pii_guard import build_anonymized_prompt
+from app.services.pii_guard import build_anonymized_prompt, pseudonymize_patient_id
+from app.services.smtp_service import send_delete_patient_code_email
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
+
+DELETE_CODE_TTL_MINUTES = 5
+MAX_DELETE_ATTEMPTS = 5
 
 
 def _build_patient_summary(profile: PatientProfile) -> PatientSummaryOut:
@@ -142,12 +152,12 @@ def _split_fio(full_name: str):
 def create_patient(
     payload: PatientCreateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_roles(["admin", "director"])),
 ):
     norm = " ".join(payload.full_name.lower().strip().split())
-    pid = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:16]
+    pid = pseudonymize_patient_id(norm)
     if db.query(PatientProfile).filter(PatientProfile.patient_id == pid).first():
-        pid = hashlib.sha256(f"{norm}:{datetime.utcnow().isoformat()}".encode("utf-8")).hexdigest()[:16]
+        pid = pseudonymize_patient_id(f"{norm}:{datetime.utcnow().isoformat()}")
 
     last_name, first_name, middle_name = _split_fio(payload.full_name)
     profile = PatientProfile(
@@ -173,7 +183,7 @@ def update_patient(
     patient_id: str,
     payload: PatientUpdateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_roles(["admin", "director"])),
 ):
     profile = db.query(PatientProfile).filter(PatientProfile.patient_id == patient_id).first()
     if not profile:
@@ -200,22 +210,108 @@ def update_patient(
     return _build_patient_summary(profile)
 
 
-@router.delete("/{patient_id}")
-def delete_patient(
+@router.post("/{patient_id}/request-delete", response_model=RequestDeleteResponse)
+async def request_delete_patient(
     patient_id: str,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(["admin"])),
 ):
     profile = db.query(PatientProfile).filter(PatientProfile.patient_id == patient_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Пациент не найден")
 
+    full_name = " ".join(filter(None, [profile.last_name, profile.first_name, profile.middle_name]))
+    now = datetime.utcnow()
+
+    db.query(VerificationCode).filter(
+        VerificationCode.user_id == current_user.id,
+        VerificationCode.purpose == "delete_patient",
+        VerificationCode.target_id == patient_id,
+        VerificationCode.used.is_(False),
+    ).update({"used": True})
+
+    code = generate_6digit_code()
+    identifier = f"{current_user.id}:{patient_id}"
+    vcode = VerificationCode(
+        email=current_user.email,
+        user_id=current_user.id,
+        purpose="delete_patient",
+        target_id=patient_id,
+        code_hash=hash_verification_code(code, "delete_patient", identifier),
+        expires_at=now + timedelta(minutes=DELETE_CODE_TTL_MINUTES),
+        created_at=now,
+    )
+    db.add(vcode)
+    db.commit()
+
+    await send_delete_patient_code_email(
+        to_email=current_user.email,
+        admin_name=current_user.full_name,
+        patient_id=patient_id,
+        patient_name=full_name,
+        code=code,
+    )
+
+    return RequestDeleteResponse(
+        status="code_sent",
+        email=current_user.email,
+        expires_in_seconds=DELETE_CODE_TTL_MINUTES * 60,
+    )
+
+
+@router.delete("/{patient_id}")
+def delete_patient(
+    patient_id: str,
+    confirmation_code: str = Query(..., min_length=6, max_length=6),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["admin"])),
+):
+    profile = db.query(PatientProfile).filter(PatientProfile.patient_id == patient_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Пациент не найден")
+
+    now = datetime.utcnow()
+    vcode = (
+        db.query(VerificationCode)
+        .filter(
+            VerificationCode.user_id == current_user.id,
+            VerificationCode.purpose == "delete_patient",
+            VerificationCode.target_id == patient_id,
+            VerificationCode.used.is_(False),
+        )
+        .order_by(VerificationCode.created_at.desc())
+        .first()
+    )
+    if not vcode:
+        raise HTTPException(status_code=400, detail="Сначала запросите 2FA-код подтверждения удаления")
+    if vcode.expires_at < now:
+        raise HTTPException(status_code=400, detail="Срок действия кода истёк. Запросите код заново.")
+    if vcode.attempts >= MAX_DELETE_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="Превышено количество попыток ввода кода")
+
+    identifier = f"{current_user.id}:{patient_id}"
+    if not verify_code_hash(confirmation_code, "delete_patient", identifier, vcode.code_hash):
+        vcode.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="Неверный код подтверждения")
+
+    vcode.used = True
+
+    # Synchronous deletion from ClickHouse DWH
+    ch = get_ch_client()
+    for table in ("rt_visits", "batch_visits", "fact_visit_items", "dim_patients", "mart_patient_rfm"):
+        ch.command(
+            f"ALTER TABLE {settings.CLICKHOUSE_DB}.{table} DELETE WHERE patient_id = %(pid)s SETTINGS mutations_sync = 1",
+            parameters={"pid": patient_id},
+        )
+
+    # Synchronous deletion from PostgreSQL
     db.query(CallTask).filter(CallTask.patient_id == patient_id).delete()
     db.query(AiOffer).filter(AiOffer.patient_id == patient_id).delete()
     db.query(PatientFlag).filter(PatientFlag.patient_id == patient_id).delete()
     db.delete(profile)
     db.commit()
-    return {"status": "deleted"}
+    return {"status": "deleted", "patient_id": patient_id}
 
 
 @router.get("/{patient_id}", response_model=PatientDetailOut)
@@ -256,7 +352,7 @@ def get_patient_detail(
             VisitItemOut(
                 service_name=sname,
                 doctor_name=dname,
-                qty=int(qty),
+                qty=float(qty),
                 price=float(price),
                 line_sum=float(lsum),
             )
@@ -271,7 +367,7 @@ def get_patient_detail(
                 visit_date=vdate,
                 author=author,
                 raw_comment=comment,
-                total_sum=float(tsum or 0),
+                total_sum=float(tsum),
                 source_layer=layer,
                 items=items_by_visit.get(int(vid), []),
             )
@@ -286,7 +382,7 @@ def get_patient_detail(
             offer_id=o.offer_id,
             patient_id=o.patient_id,
             patient_name=summary.full_name,
-            patient_phone=summary.phone,
+            patient_phone=profile.phone,
             rfm_segment=summary.rfm_segment,
             ltv_total=summary.ltv_total,
             source_visit_id=o.source_visit_id,
@@ -295,7 +391,7 @@ def get_patient_detail(
             offer_text=o.offer_text,
             call_script=o.call_script,
             channel=o.channel,
-            recommended_action=o.recommended_action or ("call" if o.channel == "call_center" else "message"),
+            recommended_action=o.recommended_action or "call",
             priority=o.priority or "medium",
             ai_rationale=o.ai_rationale or o.trigger_reason,
             status=o.status,
@@ -311,7 +407,7 @@ def get_patient_detail(
             task_id=t.task_id,
             patient_id=t.patient_id,
             patient_name=summary.full_name,
-            patient_phone=summary.phone,
+            patient_phone=profile.phone,
             rfm_segment=summary.rfm_segment,
             ltv_total=summary.ltv_total,
             offer_id=t.offer_id,

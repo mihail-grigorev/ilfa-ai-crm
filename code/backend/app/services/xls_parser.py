@@ -1,19 +1,24 @@
+import csv
 import hashlib
+from html.parser import HTMLParser
 import io
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
+import zipfile
 
 import openpyxl
 import xlrd
+
+from app.services.pii_guard import pseudonymize_patient_id
 
 
 @dataclass
 class ParsedVisitItem:
     service_name: str
     doctor_name: str
-    qty: int
+    qty: float
     price: float
     line_sum: float
     item_type: str = "service"
@@ -38,6 +43,15 @@ class ParsedVisit:
     items: List[ParsedVisitItem] = field(default_factory=list)
 
 
+@dataclass
+class ParseQualityReport:
+    visits: List[ParsedVisit] = field(default_factory=list)
+    valid_rows: int = 0
+    skipped_missing_date: int = 0
+    empty_doctor_count: int = 0
+    fractional_qty_count: int = 0
+
+
 def normalize_fio(fio: str) -> str:
     """Normalizes patient FIO: lowercase, ё->е, strip extra spaces and special chars."""
     s = (fio or "").strip().lower().replace("ё", "е")
@@ -47,11 +61,8 @@ def normalize_fio(fio: str) -> str:
 
 
 def make_patient_id(fio: str) -> str:
-    """Stable deterministic 16-char patient_id derived from normalized FIO."""
-    norm = normalize_fio(fio)
-    if not norm:
-        norm = "unknown_patient"
-    return hashlib.sha256(norm.encode("utf-8")).hexdigest()[:16]
+    """Stable deterministic 16-char HMAC-SHA256 patient_id derived from normalized FIO."""
+    return pseudonymize_patient_id(normalize_fio(fio))
 
 
 def split_fio(full_name: str) -> Tuple[str, str, Optional[str]]:
@@ -67,36 +78,143 @@ def split_fio(full_name: str) -> Tuple[str, str, Optional[str]]:
 
 
 def normalize_doctor_name(name: str) -> str:
-    """Normalizes uppercase/mixed-case doctor names (e.g. 'ОСМАНОВ ИЛЬЯС НАРИМАНОВИЧ' -> 'Османов Ильяс Нариманович')."""
+    """Normalizes uppercase/mixed-case doctor names."""
     s = re.sub(r"\s+", " ", (name or "").strip())
     if not s:
-        return "Врач не указан"
+        return "Не указан"
     if s.isupper() or s.islower():
         return " ".join(w.capitalize() for w in s.split(" "))
     return s
 
 
+# Prioritized regex rules with word boundaries and exclusions
+_CLASSIFIER_RULES: List[Tuple[str, str, Tuple[str, ...], Tuple[str, ...]]] = [
+    (
+        "product",
+        "Товары и уход",
+        (r"\bпаст\w*", r"\bщ[её]тк\w*", r"\bирригатор\w*", r"\bополаскивател\w*", r"\bгел[ья]\w*", r"\bмонопуч\w*"),
+        (),
+    ),
+    (
+        "service",
+        "Профгигиена",
+        (
+            r"\bгигиен\w*",
+            r"\bчистк\w*",
+            r"\bair\s*flow\b",
+            r"\bультразвук\w*",
+            r"\bфторирован\w*",
+            r"\bреминерал\w*",
+            r"\bполировк\w*",
+            r"\b(?:удалени[ея]|сняти[ея])\s+(?:зубн\w*\s+)?отложен\w*",
+            r"\bзубн\w*\s+камн\w*",
+        ),
+        (),
+    ),
+    (
+        "service",
+        "Анестезия",
+        (
+            r"\bанестез\w*",
+            r"\bаппликацион\w*",
+            r"\bинфильтрацион\w*",
+            r"\bпроводников\w*",
+            r"\bэпинефрин\w*",
+            r"\bартикаин\w*",
+            r"\bубистезин\w*",
+            r"\bскандонест\w*",
+            r"\bлидокаин\w*",
+            r"\bмепивакаин\w*",
+        ),
+        (),
+    ),
+    (
+        "service",
+        "Эндодонтия",
+        (
+            r"\bэндодонт\w*",
+            r"\bканал\w*",
+            r"\bпульпит\w*",
+            r"\bпериодонтит\w*",
+            r"\bраспломбир\w*",
+            r"\bгуттаперч\w*",
+        ),
+        (),
+    ),
+    (
+        "service",
+        "Терапия",
+        (
+            r"\bкариес\w*",
+            r"\bпломб\w*",
+            r"\bреставрац\w*",
+            r"\bтерап\w*",
+            r"\bcofferdam\b",
+            r"\bкоффердам\w*",
+            r"\boptragate\b",
+        ),
+        (),
+    ),
+    (
+        "service",
+        "Имплантация и хирургия",
+        (
+            r"\bимплант\w*",
+            r"\bstraumann\b",
+            r"\bosstem\b",
+            r"\bсинус\w*",
+            r"\bкостн\w*",
+            r"\bмембран\w*",
+            r"\bабатмент\w*",
+            r"\bформировател\w*",
+            r"\bзаглушк\w*",
+            r"\bрезекц\w*",
+            r"\bналожени[ея]\s+швов\b",
+            r"\bудалени[ея]\s+(?:зуб\w*|корн\w*|кист\w*)",
+        ),
+        (r"\bотложен\w*",),
+    ),
+    (
+        "service",
+        "Ортодонтия",
+        (r"\bэлайнер\w*", r"\bбрекет\w*", r"\bортодонт\w*", r"\bретейнер\w*", r"\bкапп\w*", r"\bдуг[аи]\b", r"\bпластин\w*"),
+        (),
+    ),
+    (
+        "service",
+        "Ортопедия и коронки",
+        (
+            r"\bкоронк\w*",
+            r"\bвинир\w*",
+            r"\bвкладк\w*",
+            r"\bпротез\w*",
+            r"\bслепк\w*",
+            r"\bскан\w*",
+            r"\bортопед\w*",
+            r"\bцементн\w*",
+            r"\bмост\w*",
+            r"\bкульт\w*",
+            r"\bвременн\w*\s+коронк\w*",
+        ),
+        (r"\bканал\w*", r"\bпломб\w*"),
+    ),
+    (
+        "service",
+        "Диагностика и осмотр",
+        (r"\bтомограф\w*", r"\bкт\b", r"\bснимок\b", r"\bрентген\w*", r"\bоптг\b", r"\bпри[её]м\w*", r"\bконсультац\w*", r"\bосмотр\w*", r"\bдиагност\w*"),
+        (),
+    ),
+]
+
+
 def classify_service_category(service_name: str) -> Tuple[str, str]:
-    """Classifies dental service/product into (item_type, category)."""
-    low = (service_name or "").lower()
-    if any(k in low for k in ("паста", "щетк", "ирригатор", "ополаскивател", "гель", "монопуч")):
-        return "product", "Товары и уход"
-    if any(k in low for k in ("имплант", "straumann", "osstem", "синус", "костн", "мембран", "удален", "абатмент", "формировател", "заглушк", "пин", "швов", "резекц")):
-        return "service", "Имплантация и хирургия"
-    if any(k in low for k in ("коронк", "винир", "вкладк", "протез", "слепк", "скан", "ортопед", "цементн", "мост", "культ", "временн")):
-        return "service", "Ортопедия и коронки"
-    if any(k in low for k in ("элайнер", "брекет", "ортодонт", "ретейнер", "капп", "дуга", "пластин")):
-        return "service", "Ортодонтия"
-    if any(k in low for k in ("гигиен", "чистк", "airflow", "air flow", "ультразвук", "фторирован", "реминерал", "полировк")):
-        return "service", "Профгигиена"
-    if any(k in low for k in ("эндодонт", "канал", "пульпит", "периодонтит", "распломбир", "гуттаперч")):
-        return "service", "Эндодонтия"
-    if any(k in low for k in ("кариес", "пломб", "реставрац", "терап", "cofferdam", "коффердам", "optragate")):
-        return "service", "Терапия"
-    if any(k in low for k in ("томограф", "кт", "снимок", "рентген", "оптг", "прием", "приём", "консультац", "осмотр", "диагност")):
-        return "service", "Диагностика и осмотр"
-    if any(k in low for k in ("анестез", "аппликацион", "инфильтрацион", "проводников")):
-        return "service", "Анестезия"
+    """Classifies dental service/product into (item_type, category) using prioritized regex rules."""
+    low = (service_name or "").lower().replace("ё", "е")
+    for item_type, category, patterns, exclusions in _CLASSIFIER_RULES:
+        if any(re.search(pat, low) for pat in patterns):
+            if exclusions and any(re.search(ex, low) for ex in exclusions):
+                continue
+            return item_type, category
     return "service", "Прочие услуги"
 
 
@@ -132,11 +250,62 @@ def _parse_date_val(val: Any) -> Optional[date]:
     return None
 
 
+class _HtmlTableParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows: List[List[str]] = []
+        self._in_tr = False
+        self._in_cell = False
+        self._cur_row: List[str] = []
+        self._cur_cell: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        t = tag.lower()
+        if t == "tr":
+            self._in_tr = True
+            self._cur_row = []
+        elif t in ("td", "th") and self._in_tr:
+            self._in_cell = True
+            self._cur_cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("td", "th") and self._in_cell:
+            self._in_cell = False
+            self._cur_row.append("".join(self._cur_cell).strip())
+        elif t == "tr" and self._in_tr:
+            self._in_tr = False
+            if self._cur_row:
+                self.rows.append(self._cur_row)
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            self._cur_cell.append(data)
+
+
+def detect_tabular_format(raw_bytes: bytes) -> str:
+    """Detects actual tabular file format by magic bytes / content rather than filename extension."""
+    if raw_bytes.startswith(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"):
+        return "xls"
+    if raw_bytes.startswith(b"PK\x03\x04") or raw_bytes.startswith(b"PK\x05\x06"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                names = set(zf.namelist())
+                if "[Content_Types].xml" in names and any(n.startswith("xl/") for n in names):
+                    return "xlsx"
+        except Exception:
+            pass
+    head_text = raw_bytes[:2048].lstrip().decode("utf-8", errors="ignore").lower()
+    if "<html" in head_text or "<table" in head_text or "<tr" in head_text:
+        return "html"
+    return "csv"
+
+
 def _read_sheet_matrix(filename: str, raw_bytes: bytes) -> List[List[Any]]:
-    lower = (filename or "").lower()
+    fmt = detect_tabular_format(raw_bytes)
     matrix: List[List[Any]] = []
 
-    if lower.endswith(".xls"):
+    if fmt == "xls":
         book = xlrd.open_workbook(file_contents=raw_bytes)
         sheet = book.sheet_by_name("Лист1") if "Лист1" in book.sheet_names() else book.sheet_by_index(0)
         for r in range(sheet.nrows):
@@ -151,11 +320,40 @@ def _read_sheet_matrix(filename: str, raw_bytes: bytes) -> List[List[Any]]:
                 else:
                     row_vals.append(cell.value)
             matrix.append(row_vals)
-    elif lower.endswith(".xlsx"):
+    elif fmt == "xlsx":
         wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), data_only=True)
         ws = wb["Лист1"] if "Лист1" in wb.sheetnames else wb.active
         for row in ws.iter_rows(values_only=True):
             matrix.append(list(row))
+    elif fmt == "html":
+        text = None
+        for enc in ("utf-8", "cp1251"):
+            try:
+                text = raw_bytes.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            text = raw_bytes.decode("utf-8", errors="replace")
+        parser = _HtmlTableParser()
+        parser.feed(text)
+        matrix = [list(r) for r in parser.rows]
+    elif fmt == "csv":
+        text = None
+        for enc in ("utf-8-sig", "cp1251"):
+            try:
+                text = raw_bytes.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            raise ValueError(f"Неподдерживаемый формат файла: {filename}")
+        sample = text[:4096]
+        delim = ";" if sample.count(";") >= sample.count(",") else ","
+        reader = csv.reader(io.StringIO(text), delimiter=delim)
+        for row in reader:
+            if row:
+                matrix.append(list(row))
     else:
         raise ValueError(f"Неподдерживаемый формат файла: {filename}")
 
@@ -220,19 +418,11 @@ def _extract_inline_or_right(row: List[Any], col_idx: int, label_patterns: Tuple
     return ""
 
 
-def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[ParsedVisit]]:
-    """
-    Parses real 'Ильфа' clinic visit card layout (Лист1):
-      Row 0: № -> 104927
-      Row 1: Дата визита -> 25.10.2025
-      Row 3: Фамилия -> Фамилия 9
-      Row 4: Имя -> Имя 9
-      Row 5: Пол -> Муж / Жен / ''
-      Row 7: Автор -> ООО ЦСС Ильфа
-      Row 8: Комментарий -> ...
-      Row 11: Наименование | Врач | Количество | Цена | Сумма
-    Also supports single-line 'Пациент:' and 'Визит №' card variants.
-    """
+def _parse_visit_card(
+    matrix: List[List[Any]],
+    filename: str,
+    report: ParseQualityReport,
+) -> Optional[List[ParsedVisit]]:
     table_row_idx: Optional[int] = None
     table_cols: Optional[Dict[str, int]] = None
 
@@ -265,7 +455,6 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
                 continue
             low = cell_str.lower()
 
-            # 1. Visit ID: exact "№", "Визит №", "Номер визита"
             if (low in ("№", "no", "номер") or ("визит" in low and ("№" in low or "номер" in low or re.search(r"визит\s*\d+", low)))) and visit_id is None:
                 val_str = _extract_inline_or_right(row, c_idx, (r"визит\s*№?", r"номер\s*визита", r"№"))
                 combined = f"{cell_str} {val_str}"
@@ -275,12 +464,10 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
                 if visit_date is None:
                     visit_date = _parse_date_val(combined)
 
-            # 2. Visit Date
             elif low.startswith("дата") and visit_date is None:
                 val_str = _extract_inline_or_right(row, c_idx, (r"дата\s*визита", r"дата"))
                 visit_date = _parse_date_val(val_str or cell_str)
 
-            # 3. Separate Фамилия / Имя / Отчество (Real Ильфа MIS export!)
             elif re.match(r"^фамилия\b", low):
                 val = _extract_inline_or_right(row, c_idx, (r"фамилия",))
                 if val and not patient_last:
@@ -294,32 +481,27 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
                 if val and not patient_middle:
                     patient_middle = val
 
-            # 4. Combined "Пациент" (NOT Автор / Врач)
             elif re.match(r"^пациент\b", low) and "автор" not in low and "врач" not in low:
                 val = _extract_inline_or_right(row, c_idx, (r"пациент",))
                 if val and not patient_full_inline:
                     patient_full_inline = val
 
-            # 5. Author
             elif re.match(r"^автор\b", low):
                 val = _extract_inline_or_right(row, c_idx, (r"автор(?:\s*визита)?",))
                 if val and not author:
                     author = val
 
-            # 6. Header Doctor
             elif re.match(r"^(?:лечащий\s+)?врач\b", low):
                 val = _extract_inline_or_right(row, c_idx, (r"(?:лечащий\s+)?врач",))
                 if val and not header_doctor:
                     header_doctor = val
 
-            # 7. Comment (break row loop so words inside comment text are never treated as labels)
             elif re.match(r"^(?:комментарий|примечание)\b", low):
                 val = _extract_inline_or_right(row, c_idx, (r"комментарий", r"примечание"))
                 if val:
                     raw_comment = val
                 break
 
-            # 8. Gender / Phone
             elif re.match(r"^пол\b", low):
                 val = _extract_inline_or_right(row, c_idx, (r"пол",))
                 if val:
@@ -344,7 +526,8 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
         last_name, first_name, middle_name = "Пациент", "без имени", None
 
     if visit_date is None:
-        visit_date = date.today()
+        report.skipped_missing_date += 1
+        return []
 
     if visit_id is None:
         m_file = re.search(r"(\d{4,10})", filename)
@@ -377,11 +560,16 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
                 str(row[doc_idx] or "").strip()
                 if doc_idx is not None and doc_idx < len(row)
                 else ""
-            ) or header_doctor or author or "Врач не указан"
+            ) or header_doctor or ""
+            if not raw_doc:
+                report.empty_doctor_count += 1
             doctor_name = normalize_doctor_name(raw_doc)
 
             qty_idx = table_cols.get("qty")
-            qty = max(1, int(_parse_float(row[qty_idx]) if qty_idx is not None and qty_idx < len(row) else 1) or 1)
+            raw_qty = _parse_float(row[qty_idx]) if qty_idx is not None and qty_idx < len(row) else 1.0
+            qty = round(raw_qty, 3) if raw_qty > 0 else 1.0
+            if qty != int(qty):
+                report.fractional_qty_count += 1
 
             price_idx = table_cols.get("price")
             price = _parse_float(row[price_idx]) if price_idx is not None and price_idx < len(row) else 0.0
@@ -392,7 +580,7 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
             line_sum = _parse_float(raw_sum_cell) if has_explicit_sum else 0.0
             if not has_explicit_sum and price > 0:
                 line_sum = round(price * qty, 2)
-            if price == 0 and line_sum > 0:
+            if price == 0 and line_sum > 0 and qty > 0:
                 price = round(line_sum / qty, 2)
 
             item_type, category = classify_service_category(service_name)
@@ -411,6 +599,7 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
                     category=category,
                 )
             )
+            report.valid_rows += 1
             total_sum += line_sum
 
     pid = make_patient_id(patient_fio)
@@ -435,8 +624,11 @@ def _parse_visit_card(matrix: List[List[Any]], filename: str) -> Optional[List[P
     ]
 
 
-def _parse_tabular_export(matrix: List[List[Any]], filename: str) -> List[ParsedVisit]:
-    """Secondary fallback for flat multi-row Excel tables."""
+def _parse_tabular_export(
+    matrix: List[List[Any]],
+    filename: str,
+    report: ParseQualityReport,
+) -> List[ParsedVisit]:
     header_idx: Optional[int] = None
     cols: Optional[Dict[str, int]] = None
     for r_idx, row in enumerate(matrix[:10]):
@@ -465,15 +657,26 @@ def _parse_tabular_export(matrix: List[List[Any]], filename: str) -> List[Parsed
         if fio.lower().startswith(("итого", "всего")):
             continue
         pid = make_patient_id(fio)
-        vdate = _parse_date_val(get_c("visit_date", "")) or date.today()
+        vdate = _parse_date_val(get_c("visit_date", ""))
+        if vdate is None:
+            report.skipped_missing_date += 1
+            continue
+
         vid_raw = str(get_c("visit_id", "")).strip()
         m_vid = re.search(r"(\d+)", vid_raw)
         visit_id = int(m_vid.group(1)) if m_vid else int(
             hashlib.sha256(f"{pid}:{vdate}:{filename}".encode()).hexdigest()[:8], 16
         )
-        doctor_name = normalize_doctor_name(str(get_c("doctor", "Врач не указан")))
+        raw_doc = str(get_c("doctor", "")).strip()
+        if not raw_doc:
+            report.empty_doctor_count += 1
+        doctor_name = normalize_doctor_name(raw_doc)
         service_name = str(get_c("service", "")).strip()
-        qty = max(1, int(_parse_float(get_c("qty", 1)) or 1))
+        raw_qty = _parse_float(get_c("qty", 1.0))
+        qty = round(raw_qty, 3) if raw_qty > 0 else 1.0
+        if qty != int(qty):
+            report.fractional_qty_count += 1
+
         price = _parse_float(get_c("price", 0))
         sum_idx = cols.get("sum")
         raw_sum_cell = row[sum_idx] if sum_idx is not None and sum_idx < len(row) else None
@@ -481,7 +684,7 @@ def _parse_tabular_export(matrix: List[List[Any]], filename: str) -> List[Parsed
         line_sum = _parse_float(raw_sum_cell) if has_explicit_sum else 0.0
         if not has_explicit_sum and price > 0:
             line_sum = round(price * qty, 2)
-        if price == 0 and line_sum > 0:
+        if price == 0 and line_sum > 0 and qty > 0:
             price = round(line_sum / qty, 2)
         comment = str(get_c("comment", "")).strip()
         phone = str(get_c("phone", "")).strip() or None
@@ -498,7 +701,7 @@ def _parse_tabular_export(matrix: List[List[Any]], filename: str) -> List[Parsed
                 first_name=fn,
                 middle_name=mn,
                 visit_date=vdate,
-                author=doctor_name,
+                author=None,
                 raw_comment=comment,
                 total_sum=0.0,
                 is_empty_visit=1,
@@ -522,23 +725,32 @@ def _parse_tabular_export(matrix: List[List[Any]], filename: str) -> List[Parsed
                     category=category,
                 )
             )
+            report.valid_rows += 1
             v.total_sum = round(v.total_sum + line_sum, 2)
             if v.total_sum > 0:
                 v.is_empty_visit = 0
 
-    if not grouped:
+    if not grouped and report.skipped_missing_date == 0:
         raise ValueError(f"В файле {filename} не найдено записей о визитах")
     return list(grouped.values())
 
 
-def parse_clinic_excel(filename: str, raw_bytes: bytes) -> List[ParsedVisit]:
-    """Parses a single 'Ильфа' .xls or .xlsx file into normalized ParsedVisit objects."""
+def parse_clinic_excel_with_report(filename: str, raw_bytes: bytes) -> ParseQualityReport:
+    """Parses a clinic tabular file and returns both visits and a structured data-quality report."""
+    report = ParseQualityReport()
     matrix = _read_sheet_matrix(filename, raw_bytes)
     if not matrix:
         raise ValueError(f"Пустой лист в файле {filename}")
 
-    card_visits = _parse_visit_card(matrix, filename)
+    card_visits = _parse_visit_card(matrix, filename, report)
     if card_visits is not None:
-        return card_visits
+        report.visits = card_visits
+        return report
 
-    return _parse_tabular_export(matrix, filename)
+    report.visits = _parse_tabular_export(matrix, filename, report)
+    return report
+
+
+def parse_clinic_excel(filename: str, raw_bytes: bytes) -> List[ParsedVisit]:
+    """Parses a single 'Ильфа' .xls/.xlsx/.html/.csv file into normalized ParsedVisit objects."""
+    return parse_clinic_excel_with_report(filename, raw_bytes).visits

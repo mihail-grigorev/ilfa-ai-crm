@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCheck,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest, downloadExcelFile } from '../api';
+import { formatPatientName } from '@/lib/utils';
 import { AiOffer, OffersSummary } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -527,7 +528,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-sm text-[var(--text-primary)] truncate">
-                        {o.patient_name || o.patient_id}
+                        {formatPatientName(o.patient_name, o.patient_id)}
                       </span>
                       <Badge
                         variant="outline"
@@ -601,7 +602,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[var(--text-primary)] font-semibold text-base">
-                        {selectedOffer.patient_name || selectedOffer.patient_id}
+                        {formatPatientName(selectedOffer.patient_name, selectedOffer.patient_id)}
                       </span>
                       <Badge variant="outline" className={`text-[11px] ${STATUS_BADGE[selectedOffer.status]}`}>
                         {selectedOffer.status}

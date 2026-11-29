@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.config import settings
 from app.db.clickhouse import ensure_clickhouse_schema
 from app.db.postgres import Base, SessionLocal, engine
 from app.routers import analytics, auth, call_center, ingest, offers, patients, system, users
@@ -13,11 +14,11 @@ from app.services.seed import seed_initial_data
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Ensure PostgreSQL and ClickHouse are ready and seeded
     for attempt in range(15):
         try:
             Base.metadata.create_all(bind=engine)
             with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT TRUE;"))
                 conn.execute(text("ALTER TABLE patients_profile ALTER COLUMN phone DROP NOT NULL;"))
                 conn.execute(text("ALTER TABLE ai_offers ADD COLUMN IF NOT EXISTS recommended_action VARCHAR(32) NOT NULL DEFAULT 'call';"))
                 conn.execute(text("ALTER TABLE ai_offers ADD COLUMN IF NOT EXISTS priority VARCHAR(16) NOT NULL DEFAULT 'medium';"))
@@ -41,15 +42,15 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Ильфа AI-CRM API",
-    version="1.0.0",
-    description="Платформа аналитики, AI-персонализации (152-ФЗ) и колл-центра сети клиник «Ильфа»",
+    title="IlfaSystem API",
+    version="2.0.0",
+    description="Платформа аналитики, AI-персонализации (152-ФЗ) и колл-центра",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

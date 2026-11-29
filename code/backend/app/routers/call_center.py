@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 import io
 from typing import List, Optional
 from uuid import UUID
@@ -9,7 +9,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.postgres import get_db
-from app.models import CallTask, ExportLog, PatientProfile, User
+from app.models import CallTask, ExportLog, PatientFlag, PatientProfile, User
 from app.schemas import CallCenterSummaryOut, CallTaskOut, CallTaskUpdateRequest
 from app.services.auth import require_roles
 from app.services.etl import build_excel_bytes
@@ -127,7 +127,15 @@ def export_call_list_xlsx(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["operator", "marketer", "director"])),
 ):
-    tasks = db.query(CallTask).order_by(CallTask.created_at.desc()).all()
+    today = date.today()
+    tasks = db.query(CallTask).options(joinedload(CallTask.patient)).order_by(CallTask.created_at.desc()).all()
+    dnd_pids = {
+        row[0]
+        for row in db.query(PatientFlag.patient_id)
+        .filter(PatientFlag.do_not_disturb_until >= today)
+        .all()
+    }
+    tasks = [t for t in tasks if t.patient_id not in dnd_pids]
     headers = [
         "ID пациента",
         "ФИО",

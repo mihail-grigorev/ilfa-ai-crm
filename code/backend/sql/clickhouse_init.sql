@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS ilfa_dwh.fact_visit_items (
     service_category String DEFAULT 'Стоматология',
     doctor_name String,
     visit_date Date,
-    qty UInt16,
+    qty Float64,
     price Decimal(10, 2),
     line_sum Decimal(12, 2)
 ) ENGINE = ReplacingMergeTree()

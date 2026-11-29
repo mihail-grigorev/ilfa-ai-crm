@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -115,66 +115,66 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onNavigate }) => {
       </div>
 
       {/* 5 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+        <div className="min-w-0 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Общая выручка</span>
-            <Wallet size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
+            <span className="truncate">Общая выручка</span>
+            <Wallet size={16} strokeWidth={1.75} className="text-[var(--icon-accent)] shrink-0" />
           </div>
-          <div className="text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
-            {data.total_revenue.toLocaleString('ru-RU')} ₽
+          <div className="text-lg xl:text-[19px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap truncate" title={`${data.total_revenue.toLocaleString('ru-RU')} ₽`}>
+            {Math.round(data.total_revenue).toLocaleString('ru-RU')} ₽
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-            Ср. чек: {data.avg_check.toLocaleString('ru-RU')} ₽
+          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
+            Ср. чек: {Math.round(data.avg_check).toLocaleString('ru-RU')} ₽
           </div>
         </div>
 
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
+        <div className="min-w-0 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Средний LTV</span>
-            <Users size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
+            <span className="truncate">Средний LTV</span>
+            <Users size={16} strokeWidth={1.75} className="text-[var(--icon-accent)] shrink-0" />
           </div>
-          <div className="text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
-            {data.avg_ltv.toLocaleString('ru-RU')} ₽
+          <div className="text-lg xl:text-[19px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap truncate" title={`${data.avg_ltv.toLocaleString('ru-RU')} ₽`}>
+            {Math.round(data.avg_ltv).toLocaleString('ru-RU')} ₽
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
             В базе: {data.total_patients.toLocaleString('ru-RU')} чел.
           </div>
         </div>
 
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
+        <div className="min-w-0 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Потенциал AI</span>
-            <Sparkles size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
+            <span className="truncate">Потенциал AI</span>
+            <Sparkles size={16} strokeWidth={1.75} className="text-[var(--icon-accent)] shrink-0" />
           </div>
-          <div className="text-2xl font-semibold text-[var(--icon-accent)] tabular-nums">
-            {data.potential_recovery_revenue.toLocaleString('ru-RU')} ₽
+          <div className="text-lg xl:text-[19px] font-semibold text-[var(--icon-accent)] tabular-nums whitespace-nowrap truncate" title={`${data.potential_recovery_revenue.toLocaleString('ru-RU')} ₽`}>
+            {Math.round(data.potential_recovery_revenue).toLocaleString('ru-RU')} ₽
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)]">Активные офферы</div>
+          <div className="text-[11px] text-[var(--text-secondary)] truncate">Активные офферы</div>
         </div>
 
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
+        <div className="min-w-0 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Конверсия (ROI)</span>
-            <TrendingUp size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
+            <span className="truncate">Конверсия (ROI)</span>
+            <TrendingUp size={16} strokeWidth={1.75} className="text-[var(--icon-accent)] shrink-0" />
           </div>
-          <div className="text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
+          <div className="text-lg xl:text-[19px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
             {data.call_conversion_rate}%
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-            Возвращено: {data.recovered_revenue.toLocaleString('ru-RU')} ₽
+          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
+            Возвращено: {Math.round(data.recovered_revenue).toLocaleString('ru-RU')} ₽
           </div>
         </div>
 
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
+        <div className="min-w-0 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Пустые визиты</span>
-            <Activity size={16} strokeWidth={1.75} className="text-[#F59E0B]" />
+            <span className="truncate">Пустые визиты</span>
+            <Activity size={16} strokeWidth={1.75} className="text-[#F59E0B] shrink-0" />
           </div>
-          <div className="text-2xl font-semibold text-[#F59E0B] tabular-nums">
+          <div className="text-lg xl:text-[19px] font-semibold text-[#F59E0B] tabular-nums whitespace-nowrap">
             {data.empty_visits_rate}%
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+          <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
             Без чека: {data.empty_visits.toLocaleString('ru-RU')}
           </div>
         </div>

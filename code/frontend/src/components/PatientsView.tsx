@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest } from '../api';
-import { CallTask, PatientDetail, PatientSummary } from '../types';
+import { formatPatientName } from '@/lib/utils';
+import { CallTask, PatientDetail, PatientSummary, RoleType } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,13 +64,17 @@ interface PatientsViewProps {
   initialPatientId?: string | null;
   onClearInitialPatient?: () => void;
   onDataChanged?: () => void;
+  userRole?: RoleType;
 }
 
 export const PatientsView: React.FC<PatientsViewProps> = ({
   initialPatientId,
   onClearInitialPatient,
   onDataChanged,
+  userRole = 'operator',
 }) => {
+  const canEditPatients = userRole === 'admin' || userRole === 'director';
+  const canDeletePatients = userRole === 'admin';
   const [patients, setPatients] = useState<PatientSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -92,6 +97,13 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   const [formRfm, setFormRfm] = useState('Новые');
   const [formNotes, setFormNotes] = useState('');
   const [savingPatient, setSavingPatient] = useState(false);
+
+  // 2FA Delete Patient Dialog
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteEmailHint, setDeleteEmailHint] = useState('');
+  const [deleteCode, setDeleteCode] = useState('');
+  const [deletingPatient, setDeletingPatient] = useState(false);
 
   const loadPatients = async () => {
     setLoading(true);
@@ -190,17 +202,42 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
     }
   };
 
-  const handleDeletePatient = async (patientId: string, fullName: string) => {
-    if (!window.confirm(`Удалить клиента «${fullName}» и его заявки?`)) return;
+  const handleRequestDeletePatient = async (patientId: string, fullName: string) => {
     try {
-      await apiRequest(`/patients/${patientId}`, { method: 'DELETE' });
-      toast.info(`Клиент «${fullName}» удалён`);
+      const res = await apiRequest<{ status: string; email: string; expires_in_seconds: number }>(
+        `/patients/${patientId}/request-delete`,
+        { method: 'POST' }
+      );
+      setDeleteTarget({ id: patientId, name: fullName });
+      setDeleteEmailHint(res.email);
+      setDeleteCode('');
+      setDeleteDialogOpen(true);
+      toast.info(`Код подтверждения отправлен на ${res.email}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Не удалось запросить код удаления');
+    }
+  };
+
+  const handleConfirmDeletePatient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    setDeletingPatient(true);
+    try {
+      await apiRequest(
+        `/patients/${deleteTarget.id}?confirmation_code=${encodeURIComponent(deleteCode.trim())}`,
+        { method: 'DELETE' }
+      );
+      toast.success(`Клиент «${deleteTarget.name}» удалён из PostgreSQL и ClickHouse`);
+      setDeleteDialogOpen(false);
+      setDeleteTarget(null);
       setSheetOpen(false);
       setSelectedDetail(null);
       await loadPatients();
       onDataChanged?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ошибка удаления клиента');
+    } finally {
+      setDeletingPatient(false);
     }
   };
 
@@ -253,16 +290,65 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
           <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 rounded-xl tabular-nums">
             Найдено: <span className="text-[var(--text-primary)] font-medium">{patients.length.toLocaleString('ru-RU')}</span>
           </div>
-          <Button
-            type="button"
-            onClick={openCreateDialog}
-            className="gemini-gradient border-0 text-white font-medium text-xs gap-1.5 h-9"
-          >
-            <Plus size={16} strokeWidth={1.75} />
-            <span>Добавить клиента</span>
-          </Button>
+          {canEditPatients && (
+            <Button
+              type="button"
+              onClick={openCreateDialog}
+              className="gemini-gradient border-0 text-white font-medium text-xs gap-1.5 h-9"
+            >
+              <Plus size={16} strokeWidth={1.75} />
+              <span>Добавить клиента</span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* 2FA Delete Patient Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Подтверждение удаления (2FA)</DialogTitle>
+            <DialogDescription className="text-[var(--text-secondary)]">
+              На почту <span className="text-[var(--text-primary)] font-medium">{deleteEmailHint}</span> отправлен 6-значный код для удаления клиента «{deleteTarget?.name}».
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmDeletePatient} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="del-code" className="text-xs text-[var(--text-secondary)]">
+                Код подтверждения из письма (TTL 5 мин)
+              </Label>
+              <Input
+                id="del-code"
+                type="text"
+                required
+                minLength={6}
+                maxLength={6}
+                value={deleteCode}
+                onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-center text-lg tracking-[0.35em] font-mono text-[var(--text-primary)]"
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteDialogOpen(false)}
+                className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+              >
+                Отмена
+              </Button>
+              <Button
+                type="submit"
+                disabled={deletingPatient || deleteCode.length !== 6}
+                className="bg-[#F43F5E] hover:bg-[#E11D48] text-white font-medium"
+              >
+                {deletingPatient ? 'Удаление...' : 'Подтвердить удаление'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Create / Edit Patient Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -358,6 +444,36 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* RFM Segmentation Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          'ALL',
+          'VIP (регулярные)',
+          'VIP (риск оттока)',
+          'Лояльные',
+          'Новые',
+          'Требуют внимания',
+          'Риск оттока',
+          'Разовые (пропали)',
+        ].map((seg) => {
+          const active = rfmFilter === seg;
+          return (
+            <button
+              key={seg}
+              type="button"
+              onClick={() => setRfmFilter(seg)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                active
+                  ? 'gemini-gradient text-white border-transparent'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
+              }`}
+            >
+              {seg === 'ALL' ? 'Все сегменты' : seg}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Filters */}
       <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 flex flex-wrap items-center gap-3">
@@ -459,7 +575,9 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                     className="border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)]/80 cursor-pointer"
                   >
                     <TableCell>
-                      <div className="font-medium text-[var(--text-primary)]">{p.full_name}</div>
+                      <div className="font-medium text-[var(--text-primary)]">
+                        {formatPatientName(p.full_name, p.patient_id)}
+                      </div>
                       <div className="text-xs text-[var(--text-secondary)] flex items-center gap-2 mt-0.5 tabular-nums">
                         <span className="font-mono opacity-75">{p.patient_id}</span>
                         <span>•</span>
@@ -611,7 +729,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                     </div>
                     <div className="min-w-0">
                       <SheetTitle className="text-lg font-semibold text-[var(--text-primary)] truncate">
-                        {selectedDetail.profile.full_name}
+                        {formatPatientName(selectedDetail.profile.full_name, selectedDetail.profile.patient_id)}
                       </SheetTitle>
                       <SheetDescription className="text-xs text-[var(--text-secondary)] flex items-center gap-3 mt-0.5 tabular-nums">
                         <span className="font-mono">{selectedDetail.profile.patient_id}</span>
@@ -623,31 +741,35 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      title="Редактировать клиента"
-                      onClick={() => openEditDialog(selectedDetail)}
-                      className="h-8 w-8 bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <Edit3 size={14} strokeWidth={1.75} />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      title="Удалить клиента"
-                      onClick={() =>
-                        void handleDeletePatient(
-                          selectedDetail.profile.patient_id,
-                          selectedDetail.profile.full_name
-                        )
-                      }
-                      className="h-8 w-8 bg-[#F43F5E]/10 border-[#F43F5E]/30 text-[#F43F5E] hover:bg-[#F43F5E]/20"
-                    >
-                      <Trash2 size={14} strokeWidth={1.75} />
-                    </Button>
+                    {canEditPatients && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        title="Редактировать клиента"
+                        onClick={() => openEditDialog(selectedDetail)}
+                        className="h-8 w-8 bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        <Edit3 size={14} strokeWidth={1.75} />
+                      </Button>
+                    )}
+                    {canDeletePatients && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        title="Удалить клиента (2FA по email)"
+                        onClick={() =>
+                          void handleRequestDeletePatient(
+                            selectedDetail.profile.patient_id,
+                            selectedDetail.profile.full_name
+                          )
+                        }
+                        className="h-8 w-8 bg-[#F43F5E]/10 border-[#F43F5E]/30 text-[#F43F5E] hover:bg-[#F43F5E]/20"
+                      >
+                        <Trash2 size={14} strokeWidth={1.75} />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </SheetHeader>

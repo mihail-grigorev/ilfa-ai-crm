@@ -111,11 +111,14 @@ def ensure_clickhouse_schema():
             service_category String DEFAULT 'Стоматология',
             doctor_name String,
             visit_date Date,
-            qty UInt16,
+            qty Float64,
             price Decimal(10, 2),
             line_sum Decimal(12, 2)
         ) ENGINE = ReplacingMergeTree()
         ORDER BY (visit_date, patient_id, visit_id, service_id, item_id)
+        """,
+        f"""
+        ALTER TABLE {settings.CLICKHOUSE_DB}.fact_visit_items MODIFY COLUMN IF EXISTS qty Float64
         """,
         f"ALTER TABLE {settings.CLICKHOUSE_DB}.fact_visit_items ADD COLUMN IF NOT EXISTS service_category String DEFAULT 'Стоматология'",
         f"""

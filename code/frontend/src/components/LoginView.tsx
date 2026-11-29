@@ -1,18 +1,22 @@
-import React, { useState } from 'react';
-import { AlertCircle, Lock, Mail, ShieldCheck, User as UserIcon, UserCheck, UserPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  KeyRound,
+  Lock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  User as UserIcon,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest, setStoredToken } from '../api';
 import { ROLE_LABELS, RoleType, User } from '../types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -27,21 +31,30 @@ const DEMO_ACCOUNTS: { role: RoleType; email: string; label: string; desc: strin
 ];
 
 export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify'>('login');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('director@ilfa.ru');
-  const [password, setPassword] = useState('ilfa2026');
-  const [regRole, setRegRole] = useState<'operator' | 'director' | 'admin'>('operator');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [verifyEmailAddr, setVerifyEmailAddr] = useState('');
+  const [verifyCode, setVerifyCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const performLogin = async (loginEmail: string, loginPass: string) => {
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const performLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
     setLoading(true);
     try {
       const res = await apiRequest<{ access_token: string; user: User }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: loginEmail, password: loginPass }),
+        body: JSON.stringify({ email, password }),
       });
       setStoredToken(res.access_token);
       toast.success(`Добро пожаловать, ${res.user.full_name}`);
@@ -50,6 +63,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
       const msg = err instanceof Error ? err.message : 'Ошибка авторизации';
       setError(msg);
       toast.error(msg);
+      if (msg.toLowerCase().includes('подтвержд')) {
+        setVerifyEmailAddr(email.trim().toLowerCase());
+      }
     } finally {
       setLoading(false);
     }
@@ -60,18 +76,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
     setError(null);
     setLoading(true);
     try {
-      const res = await apiRequest<{ access_token: string; user: User }>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          full_name: fullName,
-          email,
-          password,
-          role: regRole,
-        }),
-      });
-      setStoredToken(res.access_token);
-      toast.success(`Аккаунт ${res.user.full_name} зарегистрирован`);
-      onSuccess(res.user);
+      const res = await apiRequest<{ message: string; email: string; requires_verification: boolean }>(
+        '/auth/register',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            full_name: fullName,
+            email,
+            password,
+          }),
+        }
+      );
+      setVerifyEmailAddr(res.email);
+      setVerifyCode('');
+      setResendCooldown(60);
+      setMode('verify');
+      toast.success(res.message);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Ошибка регистрации';
       setError(msg);
@@ -81,12 +101,47 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const performVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === 'login') {
-      void performLogin(email, password);
-    } else {
-      void performRegister(e);
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiRequest<{ access_token: string; user: User }>('/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: verifyEmailAddr,
+          code: verifyCode.trim(),
+        }),
+      });
+      setStoredToken(res.access_token);
+      toast.success(`Email подтверждён! Добро пожаловать, ${res.user.full_name}`);
+      onSuccess(res.user);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Ошибка подтверждения кода';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (resendCooldown > 0 || !verifyEmailAddr) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/resend-code', {
+        method: 'POST',
+        body: JSON.stringify({ email: verifyEmailAddr }),
+      });
+      setResendCooldown(60);
+      toast.success(res.message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Ошибка повторной отправки';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -116,173 +171,263 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
         </div>
 
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 shadow-2xl space-y-5">
-          <Tabs
-            value={mode}
-            onValueChange={(v) => {
-              setMode(v as 'login' | 'register');
-              setError(null);
-              if (v === 'register') {
-                setEmail('');
-                setPassword('');
-              } else {
-                setEmail('director@ilfa.ru');
-                setPassword('ilfa2026');
-              }
-            }}
-          >
-            <TabsList className="w-full grid grid-cols-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] h-9 p-1">
-              <TabsTrigger
-                value="login"
-                className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white"
+          {mode !== 'verify' ? (
+            <>
+              <Tabs
+                value={mode}
+                onValueChange={(v) => {
+                  setMode(v as 'login' | 'register');
+                  setError(null);
+                }}
               >
-                Вход
-              </TabsTrigger>
-              <TabsTrigger
-                value="register"
-                className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white"
-              >
-                Регистрация
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+                <TabsList className="w-full grid grid-cols-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] h-9 p-1">
+                  <TabsTrigger
+                    value="login"
+                    className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white"
+                  >
+                    Вход
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="register"
+                    className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white"
+                  >
+                    Регистрация
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
+              <form onSubmit={mode === 'login' ? performLogin : performRegister} className="space-y-4">
+                {mode === 'register' && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reg-name" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                      ФИО
+                    </Label>
+                    <div className="relative">
+                      <UserIcon size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Input
+                        id="reg-name"
+                        type="text"
+                        required
+                        minLength={2}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+                        placeholder="Иванов Иван Иванович"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-email" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                    Email
+                  </Label>
+                  <div className="relative">
+                    <Mail size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Input
+                      id="login-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+                      placeholder="name@ilfa.ru"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-password" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                    Пароль {mode === 'register' && '(мин. 6 символов)'}
+                  </Label>
+                  <div className="relative">
+                    <Lock size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Input
+                      id="login-password"
+                      type="password"
+                      required
+                      minLength={mode === 'register' ? 6 : 1}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+                      placeholder="••••••••"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs text-[#F43F5E] bg-[#F43F5E]/10 border border-[#F43F5E]/30 rounded-xl px-3 py-2.5">
+                      <AlertCircle size={16} strokeWidth={1.75} className="shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                    {error.toLowerCase().includes('подтвержд') && verifyEmailAddr && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setError(null);
+                          setMode('verify');
+                        }}
+                        className="w-full bg-[var(--bg-app)] border-[var(--border-subtle)] text-xs text-[var(--icon-accent)]"
+                      >
+                        Ввести код подтверждения email
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-10 gemini-gradient border-0 text-white font-medium text-sm gap-2"
+                >
+                  {mode === 'login' ? (
+                    <>
+                      <ShieldCheck size={16} strokeWidth={1.75} />
+                      <span>{loading ? 'Вход в систему...' : 'Войти в систему'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus size={16} strokeWidth={1.75} />
+                      <span>{loading ? 'Регистрация...' : 'Создать аккаунт'}</span>
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              {mode === 'login' && (
+                <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                      Быстрый вход (Демо)
+                    </span>
+                    <span className="text-[11px] text-[var(--text-secondary)] font-mono">ilfa2026</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {DEMO_ACCOUNTS.map((acc) => (
+                      <button
+                        key={acc.role}
+                        type="button"
+                        disabled={loading}
+                        onClick={async () => {
+                          setEmail(acc.email);
+                          setPassword('ilfa2026');
+                          setError(null);
+                          setLoading(true);
+                          try {
+                            const res = await apiRequest<{ access_token: string; user: User }>('/auth/login', {
+                              method: 'POST',
+                              body: JSON.stringify({ email: acc.email, password: 'ilfa2026' }),
+                            });
+                            setStoredToken(res.access_token);
+                            toast.success(`Добро пожаловать, ${res.user.full_name}`);
+                            onSuccess(res.user);
+                          } catch (err) {
+                            const msg = err instanceof Error ? err.message : 'Ошибка авторизации';
+                            setError(msg);
+                            toast.error(msg);
+                          } finally {
+                            setLoading(false);
+                          }
+                        }}
+                        className="text-left p-2.5 rounded-xl bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-hover)] transition-all group"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--icon-accent)] transition-colors">
+                            {acc.label}
+                          </span>
+                          <UserCheck size={15} strokeWidth={1.75} className="text-[var(--text-secondary)] group-hover:text-[var(--icon-accent)]" />
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate" title={ROLE_LABELS[acc.role]}>
+                          {acc.desc}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <form onSubmit={performVerify} className="space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  Подтверждение Email
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Введите 6-значный код, отправленный на <span className="text-[var(--text-primary)] font-medium">{verifyEmailAddr}</span>
+                </p>
+              </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="reg-name" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
-                  ФИО
+                <Label htmlFor="verify-code" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                  Код из письма
                 </Label>
                 <div className="relative">
-                  <UserIcon size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <KeyRound size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <Input
-                    id="reg-name"
+                    id="verify-code"
                     type="text"
                     required
-                    minLength={2}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
-                    placeholder="Иванов Иван Иванович"
+                    minLength={6}
+                    maxLength={6}
+                    value={verifyCode}
+                    onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-11 text-center text-lg tracking-[0.35em] font-mono text-[var(--text-primary)]"
+                    placeholder="000000"
                   />
                 </div>
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="login-email" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
-                Email
-              </Label>
-              <div className="relative">
-                <Mail size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <Input
-                  id="login-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
-                  placeholder="name@ilfa.ru"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="login-password" className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
-                Пароль {mode === 'register' && '(мин. 6 символов)'}
-              </Label>
-              <div className="relative">
-                <Lock size={16} strokeWidth={1.75} className="text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <Input
-                  id="login-password"
-                  type="password"
-                  required
-                  minLength={mode === 'register' ? 6 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-[#4285F4] pl-10 h-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            {mode === 'register' && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
-                  Роль
-                </Label>
-                <Select value={regRole} onValueChange={(v) => setRegRole(v as typeof regRole)}>
-                  <SelectTrigger className="bg-[var(--bg-app)] border-[var(--border-subtle)] h-10 text-sm text-[var(--text-primary)]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
-                    <SelectItem value="operator">Оператор</SelectItem>
-                    <SelectItem value="director">Руководитель</SelectItem>
-                    <SelectItem value="admin">Администратор</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {error && (
-              <div className="flex items-center gap-2 text-xs text-[#F43F5E] bg-[#F43F5E]/10 border border-[#F43F5E]/30 rounded-xl px-3 py-2.5">
-                <AlertCircle size={16} strokeWidth={1.75} className="shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="w-full h-10 gemini-gradient border-0 text-white font-medium text-sm gap-2"
-            >
-              {mode === 'login' ? (
-                <>
-                  <ShieldCheck size={16} strokeWidth={1.75} />
-                  <span>{loading ? 'Вход в систему...' : 'Войти в систему'}</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus size={16} strokeWidth={1.75} />
-                  <span>{loading ? 'Регистрация...' : 'Создать аккаунт'}</span>
-                </>
+              {error && (
+                <div className="flex items-center gap-2 text-xs text-[#F43F5E] bg-[#F43F5E]/10 border border-[#F43F5E]/30 rounded-xl px-3 py-2.5">
+                  <AlertCircle size={16} strokeWidth={1.75} className="shrink-0" />
+                  <span>{error}</span>
+                </div>
               )}
-            </Button>
-          </form>
 
-          {mode === 'login' && (
-            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">
-                  Быстрый вход (Демо)
-                </span>
-                <span className="text-[11px] text-[var(--text-secondary)] font-mono">ilfa2026</span>
+              <Button
+                type="submit"
+                disabled={loading || verifyCode.length !== 6}
+                className="w-full h-10 gemini-gradient border-0 text-white font-medium text-sm gap-2"
+              >
+                <ShieldCheck size={16} strokeWidth={1.75} />
+                <span>{loading ? 'Проверка...' : 'Подтвердить и войти'}</span>
+              </Button>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setError(null);
+                    setMode('login');
+                  }}
+                  className="text-xs text-[var(--text-secondary)] gap-1 px-2"
+                >
+                  <ArrowLeft size={14} strokeWidth={1.75} />
+                  <span>Назад</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loading || resendCooldown > 0}
+                  onClick={() => void handleResendCode()}
+                  className="text-xs bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-primary)] gap-1.5"
+                >
+                  <RefreshCw size={13} strokeWidth={1.75} />
+                  <span>
+                    {resendCooldown > 0
+                      ? `Повторить (${resendCooldown}с)`
+                      : 'Отправить повторно'}
+                  </span>
+                </Button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => {
-                      setEmail(acc.email);
-                      setPassword('ilfa2026');
-                      void performLogin(acc.email, 'ilfa2026');
-                    }}
-                    className="text-left p-2.5 rounded-xl bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-hover)] transition-all group"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--icon-accent)] transition-colors">
-                        {acc.label}
-                      </span>
-                      <UserCheck size={15} strokeWidth={1.75} className="text-[var(--text-secondary)] group-hover:text-[var(--icon-accent)]" />
-                    </div>
-                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate" title={ROLE_LABELS[acc.role]}>
-                      {acc.desc}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            </form>
           )}
         </div>
       </div>

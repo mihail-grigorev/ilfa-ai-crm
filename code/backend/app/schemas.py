@@ -19,6 +19,7 @@ class UserOut(BaseModel):
     full_name: str
     role: RoleType
     is_active: bool
+    is_verified: bool = True
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -41,7 +42,27 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=255)
     password: str = Field(min_length=6, max_length=128)
-    role: Literal["admin", "operator", "director"] = "operator"
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    email: EmailStr
+    requires_verification: bool = True
+
+
+class VerifyEmailRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6)
+
+
+class ResendCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class RequestDeleteResponse(BaseModel):
+    status: str
+    email: EmailStr
+    expires_in_seconds: int = 300
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -112,7 +133,7 @@ class PatientSummaryOut(BaseModel):
 class VisitItemOut(BaseModel):
     service_name: str
     doctor_name: str
-    qty: int
+    qty: float
     price: float
     line_sum: float
 

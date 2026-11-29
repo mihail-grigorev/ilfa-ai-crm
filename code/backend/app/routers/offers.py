@@ -259,6 +259,19 @@ def generate_offers_for_segment(
     )
 
 
+def _get_active_dnd_until(db: Session, patient_id: str) -> Optional[date]:
+    today = date.today()
+    latest_flag = (
+        db.query(PatientFlag)
+        .filter(PatientFlag.patient_id == patient_id)
+        .order_by(PatientFlag.extracted_at.desc())
+        .first()
+    )
+    if latest_flag and latest_flag.do_not_disturb_until and latest_flag.do_not_disturb_until >= today:
+        return latest_flag.do_not_disturb_until
+    return None
+
+
 @router.post("/approve-bulk", response_model=BulkApproveResponse)
 def approve_bulk_offers(
     payload: BulkApproveRequest,
@@ -276,6 +289,8 @@ def approve_bulk_offers(
     approved_count = 0
     tasks_created = 0
     for offer in offers:
+        if _get_active_dnd_until(db, offer.patient_id) is not None:
+            continue
         offer.status = "Approved"
         offer.approved_at = now
         approved_count += 1
@@ -322,6 +337,13 @@ def approve_offer(
     if not offer:
         raise HTTPException(status_code=404, detail="Оффер не найден")
 
+    dnd_until = _get_active_dnd_until(db, offer.patient_id)
+    if dnd_until is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Пациент защищён флагом DND до {dnd_until}. Одобрение запрещено.",
+        )
+
     offer.status = "Approved"
     offer.approved_at = datetime.utcnow()
     _ensure_call_task_for_offer(db, offer)
@@ -354,12 +376,17 @@ def export_approved_offers_xlsx(
 ):
     offers = (
         db.query(AiOffer)
+        .options(joinedload(AiOffer.patient))
         .filter(AiOffer.status == "Approved")
         .order_by(AiOffer.approved_at.desc())
         .all()
     )
+    offers = [o for o in offers if _get_active_dnd_until(db, o.patient_id) is None]
     if not offers:
-        offers = db.query(AiOffer).filter(AiOffer.status != "Rejected").order_by(AiOffer.created_at.desc()).all()
+        raise HTTPException(
+            status_code=404,
+            detail="Нет одобренных офферов для экспорта (черновики в рассылку не выгружаются)",
+        )
 
     headers = [
         "ID пациента",

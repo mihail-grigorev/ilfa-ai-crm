@@ -139,6 +139,7 @@ export function App() {
                   initialPatientId={selectedPatientId}
                   onClearInitialPatient={() => setSelectedPatientId(null)}
                   onDataChanged={triggerSidebarRefresh}
+                  userRole={user.role}
                 />
               )}
               {activeTab === 'offers' && (user.role === 'director' || user.role === 'marketer') && (
