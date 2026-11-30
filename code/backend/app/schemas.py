@@ -3,7 +3,7 @@ from typing import List, Literal, Optional
 from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field
 
-RoleType = Literal["admin", "marketer", "operator", "director"]
+RoleType = Literal["admin", "operator", "director"]
 OfferStatusType = Literal["Draft", "Approved", "Rejected"]
 CallStatusType = Literal["Новый", "В работе", "Не дозвон", "Записан в МИС"]
 

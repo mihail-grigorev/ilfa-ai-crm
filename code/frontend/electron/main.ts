@@ -191,7 +191,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     backgroundColor: '#0F1115',
-    title: 'Ильфа AI-CRM Desktop',
+    title: 'Ilfa One',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

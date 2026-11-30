@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const channel = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 export default {
   darkMode: ['class'],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -38,11 +40,15 @@ export default {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
-        emerald: {
-          DEFAULT: '#6366F1',
-          hover: '#4F46E5',
+        // Семантика «Эмаль и десна»
+        brand: {
+          DEFAULT: channel('brand'),
+          strong: channel('brand-strong'),
         },
-        dnd: '#F43F5E',
+        ok: channel('ok'),
+        warn: channel('warn'),
+        danger: channel('danger'),
+        info: channel('info'),
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -50,15 +56,10 @@ export default {
         sm: 'calc(var(--radius) - 4px)',
       },
       fontFamily: {
-        sans: [
-          '"Montserrat"',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'system-ui',
-          'sans-serif',
-        ],
+        sans: ['"Onest"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        display: ['"Unbounded"', '"Onest"', 'sans-serif'],
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
-}
+  plugins: [require('tailwindcss-animate')],
+};

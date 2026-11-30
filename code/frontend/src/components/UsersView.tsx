@@ -154,10 +154,10 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
+          <h2 className="page-title text-[var(--text-primary)]">
             Управление пользователями (RBAC)
           </h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+          <p className="text-[15px] text-[var(--text-secondary)] mt-2">
             Создание, редактирование, блокировка и удаление учётных записей сотрудников
           </p>
         </div>
@@ -165,7 +165,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
         <Button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="gemini-gradient border-0 text-white font-medium text-xs gap-2 h-9"
+          className="brand-fill border-0 font-medium text-xs gap-2 h-9"
         >
           <Plus size={16} strokeWidth={1.75} />
           <span>Добавить пользователя</span>
@@ -174,7 +174,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
 
       {/* Create User Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Добавить пользователя</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
@@ -204,6 +204,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
               <Input
                 id="user-email"
                 type="email"
+                autoComplete="off"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -220,6 +222,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                 <Input
                   id="user-pass"
                   type="password"
+                  autoComplete="new-password"
                   required
                   minLength={6}
                   value={password}
@@ -230,14 +233,14 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-[var(--text-secondary)]">Роль</Label>
+                <Label htmlFor="user-role" className="text-xs text-[var(--text-secondary)]">Роль</Label>
                 <Select value={role} onValueChange={(v) => setRole(v as RoleType)}>
-                  <SelectTrigger className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                  <SelectTrigger id="user-role" className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+                  <SelectContent>
                     <SelectItem value="admin">Администратор</SelectItem>
-                    <SelectItem value="operator">Оператор</SelectItem>
+                    <SelectItem value="operator">Оператор колл-центра</SelectItem>
                     <SelectItem value="director">Руководитель</SelectItem>
                   </SelectContent>
                 </Select>
@@ -256,9 +259,9 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
               <Button
                 type="submit"
                 disabled={creating}
-                className="gemini-gradient border-0 text-white font-medium"
+                className="brand-fill border-0 font-medium"
               >
-                {creating ? 'Создание...' : 'Создать'}
+                {creating ? 'Создание…' : 'Создать'}
               </Button>
             </DialogFooter>
           </form>
@@ -267,7 +270,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
 
       {/* Edit User Dialog */}
       <Dialog open={Boolean(editingUser)} onOpenChange={(open) => !open && setEditingUser(null)}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Редактировать пользователя</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
@@ -312,6 +315,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                 <Input
                   id="edit-user-pass"
                   type="password"
+                  autoComplete="new-password"
                   minLength={6}
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
@@ -321,14 +325,14 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-[var(--text-secondary)]">Роль</Label>
+                <Label htmlFor="edit-user-role" className="text-xs text-[var(--text-secondary)]">Роль</Label>
                 <Select value={editRole} onValueChange={(v) => setEditRole(v as RoleType)}>
-                  <SelectTrigger className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                  <SelectTrigger id="edit-user-role" className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+                  <SelectContent>
                     <SelectItem value="admin">Администратор</SelectItem>
-                    <SelectItem value="operator">Оператор</SelectItem>
+                    <SelectItem value="operator">Оператор колл-центра</SelectItem>
                     <SelectItem value="director">Руководитель</SelectItem>
                   </SelectContent>
                 </Select>
@@ -347,32 +351,32 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
               <Button
                 type="submit"
                 disabled={savingEdit}
-                className="gemini-gradient border-0 text-white font-medium"
+                className="brand-fill border-0 font-medium"
               >
-                {savingEdit ? 'Сохранение...' : 'Сохранить'}
+                {savingEdit ? 'Сохранение…' : 'Сохранить'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden">
         <div className="max-h-[calc(100vh-15rem)] overflow-y-auto">
           <Table>
             <TableHeader className="sticky top-0 bg-[var(--bg-surface)] z-10">
               <TableRow className="border-[var(--border-subtle)] hover:bg-transparent">
-                <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Сотрудник</TableHead>
-                <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Email</TableHead>
-                <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Роль</TableHead>
-                <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Статус</TableHead>
-                <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] text-right">Управление</TableHead>
+                <TableHead className="text-[11px] text-[var(--text-secondary)]">Сотрудник</TableHead>
+                <TableHead className="text-[11px] text-[var(--text-secondary)]">Email</TableHead>
+                <TableHead className="text-[11px] text-[var(--text-secondary)]">Роль</TableHead>
+                <TableHead className="text-[11px] text-[var(--text-secondary)]">Статус</TableHead>
+                <TableHead className="text-[11px] text-[var(--text-secondary)] text-right">Управление</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow className="border-[var(--border-subtle)] hover:bg-transparent">
                   <TableCell colSpan={5} className="py-8 text-center text-[var(--text-secondary)]">
-                    Загрузка пользователей...
+                    Загрузка пользователей…
                   </TableCell>
                 </TableRow>
               ) : users.length === 0 ? (
@@ -386,11 +390,11 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                   <TableRow key={u.id} className="border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)]/60">
                     <TableCell className="font-medium text-[var(--text-primary)]">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
+                        <ShieldCheck size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" aria-hidden="true" />
                         <span>{u.full_name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-[var(--text-secondary)] font-mono text-xs">{u.email}</TableCell>
+                    <TableCell className="text-[var(--text-secondary)] text-[13px]">{u.email}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-xs bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-primary)]">
                         {ROLE_LABELS[u.role]}
@@ -401,8 +405,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                         variant="outline"
                         className={`text-[11px] ${
                           u.is_active
-                            ? 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30'
-                            : 'bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/30'
+                            ? 'bg-ok/10 text-ok border-ok/30'
+                            : 'bg-danger/10 text-danger border-danger/30'
                         }`}
                       >
                         {u.is_active ? 'Активен' : 'Заблокирован'}
@@ -414,7 +418,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                           checked={u.is_active}
                           disabled={u.id === currentUserId}
                           onCheckedChange={() => void toggleActive(u)}
-                          className="data-[state=checked]:bg-[#4285F4]"
+                          aria-label={u.is_active ? `Заблокировать ${u.full_name}` : `Активировать ${u.full_name}`}
+                          className="data-[state=checked]:bg-ok"
                         />
                         <Button
                           type="button"
@@ -422,6 +427,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                           size="icon"
                           onClick={() => openEditUser(u)}
                           title="Редактировать"
+                          aria-label={`Редактировать ${u.full_name}`}
                           className="h-7 w-7 bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
                           <Edit3 size={13} strokeWidth={1.75} />
@@ -433,7 +439,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                           disabled={u.id === currentUserId}
                           onClick={() => void handleDeleteUser(u)}
                           title="Удалить"
-                          className="h-7 w-7 bg-[#F43F5E]/10 border-[#F43F5E]/30 text-[#F43F5E] hover:bg-[#F43F5E]/20"
+                          aria-label={`Удалить ${u.full_name}`}
+                          className="h-7 w-7 bg-danger/10 border-danger/30 text-danger hover:bg-danger/20"
                         >
                           <Trash2 size={13} strokeWidth={1.75} />
                         </Button>
