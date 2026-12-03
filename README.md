@@ -38,10 +38,10 @@
 
 ### 2. Container Diagram (`container/`)
 Декомпозиция системы по **Lambda-архитектуре**:
-- **Ingestion & Edge:** `Desktop App + File Watcher` (Electron, React, `chokidar`) → `Core & Ingestion API` (Python, FastAPI) → `Apache Kafka` / `ClickHouse` / `PostgreSQL`.
-- **Speed Layer:** парсинг одиночного `.xls` / `.xlsx` / `.zip`, запись в `ClickHouse (rt_visits)`, `PII Guard` (152-ФЗ), вызов LLM (`Ollama` + rule-based fallback), сохранение флагов `Do Not Disturb` и черновиков `Draft` в `PostgreSQL`.
-- **Batch Layer:** пересчёт `RFM` и `LTV`, объединение `batch_visits + rt_visits` в `v_all_visits` и синхронизация профилей в `PostgreSQL`.
-- **Serving & Workspaces:** `ClickHouse` (OLAP), `PostgreSQL` (OLTP), веб-интерфейс и Electron Desktop (CRM 360°, модерация офферов, колл-центр, аналитика ROI).
+- **Ingestion & Edge:** Electron с File Watcher и веб-приложение загружают файлы через FastAPI. API сохраняет исходник в MinIO, а задание и запись для публикации — в PostgreSQL.
+- **Speed Layer:** Python-обработчик публикует `visits.raw` и `offers.approved` в Kafka. Он читает `visits.raw`, разбирает файлы из MinIO, пишет визиты в `rt_visits` и обновляет профили, DND и черновики в PostgreSQL.
+- **Batch Layer:** Airflow запускает PySpark в 02:00 по Москве. Расчёт берёт снимок `v_all_visits`, использует временный Parquet в MinIO и обновляет пакетный слой, RFM и LTV.
+- **Serving & Workspaces:** ClickHouse и PostgreSQL обслуживают CRM 360°, модерацию и колл-центр. Superset в отдельном Docker-проекте читает агрегированные витрины. Оператор связывается с пациентом и при согласии записывает его в МИС вручную.
 
 ![Container Diagram (C4 Level 2)](container/level2.png)
 
