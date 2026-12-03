@@ -1,238 +1,109 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
-                  xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0"
-                  xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0"
-                  id="Definitions_Ilfa_AsIs"
-                  targetNamespace="http://ilfa.clinic/bpmn/as-is"
-                  exporter="Camunda Modeler"
-                  exporterVersion="5.20.0">
-
-  <bpmn:collaboration id="Collaboration_AsIs">
-    <bpmn:participant id="Participant_IlfaAsIs" name="Сеть стоматологических клиник «Ильфа» (Процесс AS-IS)" processRef="Process_AsIs" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_IlfaAsIs" targetNamespace="http://ilfa.clinic/bpmn/as-is">
+  <bpmn:collaboration id="Collaboration_IlfaAsIs">
+    <bpmn:participant id="Legacy" name="Кампания до внедрения CRM" processRef="Process_Legacy"/>
   </bpmn:collaboration>
-
-  <bpmn:process id="Process_AsIs" isExecutable="false">
-    <bpmn:laneSet id="LaneSet_AsIs">
-      <bpmn:lane id="Lane_Marketer" name="Маркетолог">
-        <bpmn:flowNodeRef>StartEvent_Campaign</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_RequestExport</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_CollectContacts</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_MassMailing</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_PatientResponded</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_Loss</bpmn:flowNodeRef>
+  <bpmn:process id="Process_Legacy" isExecutable="false">
+    <bpmn:laneSet id="Lanes_Legacy">
+      <bpmn:lane id="Marketing" name="Маркетолог">
+        <bpmn:flowNodeRef>Campaign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Collect</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Mailing</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Response</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Agree</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>NoResponse</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_Admin" name="Администратор">
-        <bpmn:flowNodeRef>Task_ManualExport</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_BookAppointment</bpmn:flowNodeRef>
+      <bpmn:lane id="Admin" name="Администратор">
+        <bpmn:flowNodeRef>Export</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Book</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Booked</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_MIS" name="Легаси МИС (облако без API)">
-        <bpmn:flowNodeRef>Task_MISGenerate</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_SaveInMIS</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_Booked</bpmn:flowNodeRef>
+      <bpmn:lane id="MIS" name="Легаси МИС">
+        <bpmn:flowNodeRef>Excel</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-
-    <bpmn:startEvent id="StartEvent_Campaign" name="Конец месяца / Запуск рассылки">
-      <bpmn:outgoing>Flow_1</bpmn:outgoing>
-      <bpmn:timerEventDefinition id="TimerEventDefinition_1" />
+    <bpmn:startEvent id="Campaign" name="Запуск кампании">
+      <bpmn:outgoing>F_Campaign_Request</bpmn:outgoing>
     </bpmn:startEvent>
-
-    <bpmn:userTask id="Task_RequestExport" name="Запросить выгрузку визитов">
-      <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    <bpmn:userTask id="Request" name="Запросить выгрузку визитов">
+      <bpmn:incoming>F_Campaign_Request</bpmn:incoming>
+      <bpmn:outgoing>F_Request_Export</bpmn:outgoing>
     </bpmn:userTask>
-
-    <bpmn:userTask id="Task_ManualExport" name="Вручную выгрузить .xls карточки">
-      <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    <bpmn:userTask id="Collect" name="Вручную собрать базу контактов">
+      <bpmn:documentation>Историю визитов и комментарии не разбирают системно.</bpmn:documentation>
+      <bpmn:incoming>F_Excel_Collect</bpmn:incoming>
+      <bpmn:outgoing>F_Collect_Mailing</bpmn:outgoing>
     </bpmn:userTask>
-
-    <bpmn:serviceTask id="Task_MISGenerate" name="Сформировать .xls файлы (нет API)">
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:serviceTask>
-
-    <bpmn:userTask id="Task_CollectContacts" name="Собрать базу вручную (без анализа истории и комментариев)">
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    <bpmn:userTask id="Mailing" name="Отправить одинаковую рассылку">
+      <bpmn:incoming>F_Collect_Mailing</bpmn:incoming>
+      <bpmn:outgoing>F_Mailing_Response</bpmn:outgoing>
     </bpmn:userTask>
-
-    <bpmn:userTask id="Task_MassMailing" name="Отправить одинаковую массовую рассылку всем">
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:userTask>
-
-    <bpmn:exclusiveGateway id="Gateway_PatientResponded" name="Пациент откликнулся?">
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    <bpmn:exclusiveGateway id="Response" name="Пациент откликнулся?">
+      <bpmn:incoming>F_Mailing_Response</bpmn:incoming>
+      <bpmn:outgoing>F_Response_Agree</bpmn:outgoing>
+      <bpmn:outgoing>F_Response_NoResponse</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-
-    <bpmn:endEvent id="EndEvent_Loss" name="Потеря пациента / Негатив от спама">
-      <bpmn:incoming>Flow_7</bpmn:incoming>
-    </bpmn:endEvent>
-
-    <bpmn:userTask id="Task_BookAppointment" name="Согласовать время и записать пациента">
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    <bpmn:userTask id="Agree" name="Согласовать время с пациентом">
+      <bpmn:incoming>F_Response_Agree</bpmn:incoming>
+      <bpmn:outgoing>F_Agree_Book</bpmn:outgoing>
     </bpmn:userTask>
-
-    <bpmn:userTask id="Task_SaveInMIS" name="Внести запись в расписание МИС">
-      <bpmn:incoming>Flow_9</bpmn:incoming>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
-    </bpmn:userTask>
-
-    <bpmn:endEvent id="EndEvent_Booked" name="Повторный визит оформлен">
-      <bpmn:incoming>Flow_10</bpmn:incoming>
+    <bpmn:endEvent id="NoResponse" name="Без повторной записи">
+      <bpmn:incoming>F_Response_NoResponse</bpmn:incoming>
     </bpmn:endEvent>
-
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Campaign" targetRef="Task_RequestExport" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_RequestExport" targetRef="Task_ManualExport" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_ManualExport" targetRef="Task_MISGenerate" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_MISGenerate" targetRef="Task_CollectContacts" />
-    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_CollectContacts" targetRef="Task_MassMailing" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_MassMailing" targetRef="Gateway_PatientResponded" />
-    <bpmn:sequenceFlow id="Flow_7" name="Нет (большинство)" sourceRef="Gateway_PatientResponded" targetRef="EndEvent_Loss" />
-    <bpmn:sequenceFlow id="Flow_8" name="Да" sourceRef="Gateway_PatientResponded" targetRef="Task_BookAppointment" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_BookAppointment" targetRef="Task_SaveInMIS" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_SaveInMIS" targetRef="EndEvent_Booked" />
+    <bpmn:userTask id="Export" name="Вручную запустить выгрузку в МИС">
+      <bpmn:incoming>F_Request_Export</bpmn:incoming>
+      <bpmn:outgoing>F_Export_Excel</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Book" name="Внести запись в расписание МИС">
+      <bpmn:incoming>F_Agree_Book</bpmn:incoming>
+      <bpmn:outgoing>F_Book_Booked</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Booked" name="Визит записан">
+      <bpmn:incoming>F_Book_Booked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Excel" name="Сформировать файлы Excel">
+      <bpmn:incoming>F_Export_Excel</bpmn:incoming>
+      <bpmn:outgoing>F_Excel_Collect</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="F_Campaign_Request" sourceRef="Campaign" targetRef="Request"/>
+    <bpmn:sequenceFlow id="F_Request_Export" sourceRef="Request" targetRef="Export"/>
+    <bpmn:sequenceFlow id="F_Export_Excel" sourceRef="Export" targetRef="Excel"/>
+    <bpmn:sequenceFlow id="F_Excel_Collect" sourceRef="Excel" targetRef="Collect"/>
+    <bpmn:sequenceFlow id="F_Collect_Mailing" sourceRef="Collect" targetRef="Mailing"/>
+    <bpmn:sequenceFlow id="F_Mailing_Response" sourceRef="Mailing" targetRef="Response"/>
+    <bpmn:sequenceFlow id="F_Response_Agree" sourceRef="Response" targetRef="Agree" name="Да"/>
+    <bpmn:sequenceFlow id="F_Response_NoResponse" sourceRef="Response" targetRef="NoResponse" name="Нет"/>
+    <bpmn:sequenceFlow id="F_Agree_Book" sourceRef="Agree" targetRef="Book"/>
+    <bpmn:sequenceFlow id="F_Book_Booked" sourceRef="Book" targetRef="Booked"/>
   </bpmn:process>
-
-  <bpmndi:BPMNDiagram id="BPMNDiagram_AsIs">
-    <bpmndi:BPMNPlane id="BPMNPlane_AsIs" bpmnElement="Collaboration_AsIs">
-
-      <bpmndi:BPMNShape id="Participant_IlfaAsIs_di" bpmnElement="Participant_IlfaAsIs" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1060" height="540" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Lane_Marketer_di" bpmnElement="Lane_Marketer" isHorizontal="true">
-        <dc:Bounds x="190" y="80" width="1030" height="180" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
-        <dc:Bounds x="190" y="260" width="1030" height="180" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Lane_MIS_di" bpmnElement="Lane_MIS" isHorizontal="true">
-        <dc:Bounds x="190" y="440" width="1030" height="180" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="StartEvent_Campaign_di" bpmnElement="StartEvent_Campaign">
-        <dc:Bounds x="242" y="152" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="218" y="195" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_RequestExport_di" bpmnElement="Task_RequestExport">
-        <dc:Bounds x="330" y="130" width="100" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_ManualExport_di" bpmnElement="Task_ManualExport" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
-        <dc:Bounds x="330" y="310" width="100" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_MISGenerate_di" bpmnElement="Task_MISGenerate" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
-        <dc:Bounds x="330" y="490" width="100" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_CollectContacts_di" bpmnElement="Task_CollectContacts" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
-        <dc:Bounds x="500" y="130" width="120" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_MassMailing_di" bpmnElement="Task_MassMailing" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
-        <dc:Bounds x="680" y="130" width="120" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Gateway_PatientResponded_di" bpmnElement="Gateway_PatientResponded" isMarkerVisible="true">
-        <dc:Bounds x="865" y="145" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="854" y="108" width="72" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="EndEvent_Loss_di" bpmnElement="EndEvent_Loss" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
-        <dc:Bounds x="1062" y="152" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1036" y="195" width="88" height="40" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_BookAppointment_di" bpmnElement="Task_BookAppointment">
-        <dc:Bounds x="840" y="310" width="100" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="Task_SaveInMIS_di" bpmnElement="Task_SaveInMIS">
-        <dc:Bounds x="840" y="490" width="100" height="80" />
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNShape id="EndEvent_Booked_di" bpmnElement="EndEvent_Booked" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
-        <dc:Bounds x="1062" y="512" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1036" y="555" width="88" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-
-      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="278" y="170" />
-        <di:waypoint x="330" y="170" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="380" y="210" />
-        <di:waypoint x="380" y="310" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="380" y="390" />
-        <di:waypoint x="380" y="490" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="430" y="530" />
-        <di:waypoint x="560" y="530" />
-        <di:waypoint x="560" y="210" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="620" y="170" />
-        <di:waypoint x="680" y="170" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="800" y="170" />
-        <di:waypoint x="865" y="170" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="915" y="170" />
-        <di:waypoint x="1062" y="170" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="945" y="143" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="890" y="195" />
-        <di:waypoint x="890" y="310" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="898" y="233" width="14" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="890" y="390" />
-        <di:waypoint x="890" y="490" />
-      </bpmndi:BPMNEdge>
-
-      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="940" y="530" />
-        <di:waypoint x="1062" y="530" />
-      </bpmndi:BPMNEdge>
-
+  <bpmndi:BPMNDiagram id="Diagram_IlfaAsIs">
+    <bpmndi:BPMNPlane id="Plane_IlfaAsIs" bpmnElement="Collaboration_IlfaAsIs">
+      <bpmndi:BPMNShape id="DI_Legacy" bpmnElement="Legacy" isHorizontal="true" bioc:fill="#ffffff" bioc:stroke="#486078" color:background-color="#ffffff" color:border-color="#486078"><dc:Bounds x="28" y="30" width="1940" height="430"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Marketing" bpmnElement="Marketing" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="30" width="1910" height="170"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Campaign" bpmnElement="Campaign" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="136" y="88" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="81" y="132" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Request" bpmnElement="Request" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="232" y="72" width="166" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Collect" bpmnElement="Collect" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="826" y="72" width="196" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Mailing" bpmnElement="Mailing" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="1074" y="72" width="188" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Response" bpmnElement="Response" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="1315" y="82" width="48" height="48"/><bpmndi:BPMNLabel><dc:Bounds x="1260" y="48" width="158" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Agree" bpmnElement="Agree" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="1450" y="72" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_NoResponse" bpmnElement="NoResponse" bioc:fill="#fff0ec" bioc:stroke="#a65344" color:background-color="#fff0ec" color:border-color="#a65344"><dc:Bounds x="1450" y="141" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1395" y="178" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Admin" bpmnElement="Admin" isHorizontal="true" bioc:fill="#f0f8f7" bioc:stroke="#637c92" color:background-color="#f0f8f7" color:border-color="#637c92"><dc:Bounds x="58" y="200" width="1910" height="125"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Export" bpmnElement="Export" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="440" y="229" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Book" bpmnElement="Book" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="1450" y="229" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Booked" bpmnElement="Booked" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1707" y="245" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1652" y="289" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_MIS" bpmnElement="MIS" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="325" width="1910" height="135"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Excel" bpmnElement="Excel" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="668" y="358" width="170" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_F_Campaign_Request" bpmnElement="F_Campaign_Request"><di:waypoint x="172" y="106"/><di:waypoint x="232" y="106"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Request_Export" bpmnElement="F_Request_Export"><di:waypoint x="398" y="106"/><di:waypoint x="419" y="106"/><di:waypoint x="419" y="263"/><di:waypoint x="440" y="263"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Export_Excel" bpmnElement="F_Export_Excel"><di:waypoint x="625" y="263"/><di:waypoint x="646" y="263"/><di:waypoint x="646" y="392"/><di:waypoint x="668" y="392"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Excel_Collect" bpmnElement="F_Excel_Collect"><di:waypoint x="753" y="358"/><di:waypoint x="753" y="106"/><di:waypoint x="826" y="106"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Collect_Mailing" bpmnElement="F_Collect_Mailing"><di:waypoint x="1022" y="106"/><di:waypoint x="1074" y="106"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Mailing_Response" bpmnElement="F_Mailing_Response"><di:waypoint x="1262" y="106"/><di:waypoint x="1315" y="106"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Response_Agree" bpmnElement="F_Response_Agree"><di:waypoint x="1363" y="106"/><di:waypoint x="1450" y="106"/><bpmndi:BPMNLabel><dc:Bounds x="1392" y="90" width="25" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Response_NoResponse" bpmnElement="F_Response_NoResponse"><di:waypoint x="1339" y="130"/><di:waypoint x="1339" y="159"/><di:waypoint x="1450" y="159"/><bpmndi:BPMNLabel><dc:Bounds x="1379" y="137" width="35" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Agree_Book" bpmnElement="F_Agree_Book"><di:waypoint x="1542.5" y="140"/><di:waypoint x="1542.5" y="229"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Book_Booked" bpmnElement="F_Book_Booked"><di:waypoint x="1635" y="263"/><di:waypoint x="1707" y="263"/></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

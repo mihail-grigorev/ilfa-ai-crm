@@ -15,10 +15,10 @@
 ├── container/                     # C4 Level 2 — Container Diagram
 │   └── level2.png                 # Контейнеры (Lambda Architecture)
 ├── component/                     # Детальные схемы, потоки и процессы
-│   ├── ER-DIAGRAM.png             # ER-диаграмма Serving Layer (ClickHouse + PostgreSQL)
+│   ├── ER-DIAGRAM.png             # ER-диаграмма ClickHouse и PostgreSQL
 │   ├── UML_Sequence.png           # Sequence-диаграмма пути визита № 104927.xls
-│   ├── level2b.bpmn               # Текущий бизнес-процесс (BPMN 2.0)
-│   └── level3a.bpmn               # Бизнес-процесс AS-IS (BPMN 2.0)
+│   ├── level2b.bpmn / level2b.png # Текущий процесс и превью
+│   └── level3a.bpmn / level3a.png # Процесс до внедрения CRM и превью
 └── code/                          # C4 Level 4 — Реализация приложения
     ├── backend/                   # FastAPI, Auth/RBAC, PII Guard (152-ФЗ), ETL, Exports
     ├── frontend/                  # React + Vite + Tailwind + Electron (chokidar File Watcher)
@@ -46,7 +46,7 @@
 ![Container Diagram (C4 Level 2)](container/level2.png)
 
 ### 3. Детальные схемы и процессы (`component/`)
-- **ER-модель Serving Layer** ([`component/ER-DIAGRAM.png`](component/ER-DIAGRAM.png))
+- **ER-модель ClickHouse и PostgreSQL** ([`component/ER-DIAGRAM.png`](component/ER-DIAGRAM.png))
 - **UML Sequence** ([`component/UML_Sequence.png`](component/UML_Sequence.png))
 - **BPMN 2.0 процессы:** [`component/level3a.bpmn`](component/level3a.bpmn) (`AS-IS`) → [`component/level2b.bpmn`](component/level2b.bpmn) (текущая реализация)
 
@@ -55,6 +55,8 @@
 ![Sequence Diagram](component/UML_Sequence.png)
 
 ![BPMN текущей реализации](component/level2b.png)
+
+[Превью процесса AS-IS](component/level3a.png)
 
 ---
 

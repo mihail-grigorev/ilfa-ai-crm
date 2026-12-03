@@ -36,7 +36,7 @@
       <bpmn:incoming>F_VisitReady_Export</bpmn:incoming>
       <bpmn:outgoing>F_Export_Upload</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="Upload" name="Передать файл в FastAPI">
+    <bpmn:serviceTask id="Upload" name="Загрузить файл через File Watcher или вручную">
       <bpmn:documentation>Electron File Watcher отслеживает локальную папку. Файлы также можно загрузить вручную через интерфейс.</bpmn:documentation>
       <bpmn:incoming>F_Export_Upload</bpmn:incoming>
       <bpmn:outgoing>F_Upload_Raw</bpmn:outgoing>
@@ -62,7 +62,7 @@
     <bpmn:endEvent id="ProfileOnly" name="Профиль обновлён">
       <bpmn:incoming>F_HasComments_ProfileOnly</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="Analyze" name="Обезличить данные и проанализировать комментарии">
+    <bpmn:serviceTask id="Analyze" name="Обезличить комментарии и подготовить флаги">
       <bpmn:documentation>PII Guard, Ollama, резервный API и автономные правила.</bpmn:documentation>
       <bpmn:incoming>F_HasComments_Analyze</bpmn:incoming>
       <bpmn:outgoing>F_Analyze_Decision</bpmn:outgoing>
@@ -73,21 +73,21 @@
       <bpmn:outgoing>F_Decision_FlagDnd</bpmn:outgoing>
       <bpmn:outgoing>F_Decision_NoTrigger</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="Draft" name="Сохранить черновик оффера и скрипт">
+    <bpmn:serviceTask id="Draft" name="Сохранить флаги и черновик оффера со скриптом">
       <bpmn:incoming>F_Decision_Draft</bpmn:incoming>
       <bpmn:outgoing>F_Draft_DraftReady</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:endEvent id="DraftReady" name="Черновик доступен">
       <bpmn:incoming>F_Draft_DraftReady</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="FlagDnd" name="Сохранить запрет контакта до даты DND">
+    <bpmn:serviceTask id="FlagDnd" name="Сохранить DND-флаг без черновика">
       <bpmn:incoming>F_Decision_FlagDnd</bpmn:incoming>
       <bpmn:outgoing>F_FlagDnd_StopContact</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:endEvent id="StopContact">
       <bpmn:incoming>F_FlagDnd_StopContact</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="NoTrigger" name="Без оффера">
+    <bpmn:endEvent id="NoTrigger" name="Флаги без оффера">
       <bpmn:incoming>F_Decision_NoTrigger</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F_VisitReady_Export" sourceRef="VisitReady" targetRef="Export"/>
@@ -99,11 +99,11 @@
     <bpmn:sequenceFlow id="F_HasComments_ProfileOnly" sourceRef="HasComments" targetRef="ProfileOnly" name="Нет"/>
     <bpmn:sequenceFlow id="F_HasComments_Analyze" sourceRef="HasComments" targetRef="Analyze" name="Да"/>
     <bpmn:sequenceFlow id="F_Analyze_Decision" sourceRef="Analyze" targetRef="Decision"/>
-    <bpmn:sequenceFlow id="F_Decision_Draft" sourceRef="Decision" targetRef="Draft" name="Триггер возврата"/>
+    <bpmn:sequenceFlow id="F_Decision_Draft" sourceRef="Decision" targetRef="Draft" name="Подходит для оффера"/>
     <bpmn:sequenceFlow id="F_Draft_DraftReady" sourceRef="Draft" targetRef="DraftReady"/>
     <bpmn:sequenceFlow id="F_Decision_FlagDnd" sourceRef="Decision" targetRef="FlagDnd" name="DND"/>
     <bpmn:sequenceFlow id="F_FlagDnd_StopContact" sourceRef="FlagDnd" targetRef="StopContact"/>
-    <bpmn:sequenceFlow id="F_Decision_NoTrigger" sourceRef="Decision" targetRef="NoTrigger" name="Нет триггера"/>
+    <bpmn:sequenceFlow id="F_Decision_NoTrigger" sourceRef="Decision" targetRef="NoTrigger" name="Без черновика"/>
   </bpmn:process>
   <bpmn:process id="Process_Offers" isExecutable="false">
     <bpmn:laneSet id="Lanes_Offers">
@@ -128,10 +128,11 @@
         <bpmn:flowNodeRef>Result</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="DraftQueue" name="Очередь черновиков">
+    <bpmn:startEvent id="DraftQueue" name="Черновик доступен">
       <bpmn:outgoing>F_DraftQueue_Review</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Review" name="Проверить и отредактировать оффер">
+    <bpmn:userTask id="Review" name="Проверить оффер и при необходимости отредактировать">
+      <bpmn:documentation>Маркетолог или руководитель может одобрить офферы по одному или массово. Прямое создание оффера и задачи из карточки пациента доступно отдельным действием.</bpmn:documentation>
       <bpmn:incoming>F_DraftQueue_Review</bpmn:incoming>
       <bpmn:outgoing>F_Review_ApproveChoice</bpmn:outgoing>
     </bpmn:userTask>
@@ -296,11 +297,11 @@
       <bpmndi:BPMNEdge id="DI_F_HasComments_ProfileOnly" bpmnElement="F_HasComments_ProfileOnly"><di:waypoint x="1331" y="221"/><di:waypoint x="1450" y="221"/><bpmndi:BPMNLabel><dc:Bounds x="1377" y="202" width="34" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_HasComments_Analyze" bpmnElement="F_HasComments_Analyze"><di:waypoint x="1307" y="245"/><di:waypoint x="1307" y="326"/><bpmndi:BPMNLabel><dc:Bounds x="1320" y="286" width="30" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_Analyze_Decision" bpmnElement="F_Analyze_Decision"><di:waypoint x="1404" y="360"/><di:waypoint x="1450" y="360"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="DI_F_Decision_Draft" bpmnElement="F_Decision_Draft"><di:waypoint x="1474" y="336"/><di:waypoint x="1474" y="312"/><di:waypoint x="1679.5" y="312"/><di:waypoint x="1679.5" y="326"/><bpmndi:BPMNLabel><dc:Bounds x="1497" y="296" width="105" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Decision_Draft" bpmnElement="F_Decision_Draft"><di:waypoint x="1474" y="336"/><di:waypoint x="1474" y="312"/><di:waypoint x="1679.5" y="312"/><di:waypoint x="1679.5" y="326"/><bpmndi:BPMNLabel><dc:Bounds x="1497" y="296" width="143" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_Draft_DraftReady" bpmnElement="F_Draft_DraftReady"><di:waypoint x="1772" y="360"/><di:waypoint x="1844" y="360"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_Decision_FlagDnd" bpmnElement="F_Decision_FlagDnd"><di:waypoint x="1498" y="360"/><di:waypoint x="1545" y="360"/><di:waypoint x="1545" y="446"/><di:waypoint x="1587" y="446"/><bpmndi:BPMNLabel><dc:Bounds x="1510" y="415" width="32" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_FlagDnd_StopContact" bpmnElement="F_FlagDnd_StopContact"><di:waypoint x="1772" y="446"/><di:waypoint x="1844" y="446"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="DI_F_Decision_NoTrigger" bpmnElement="F_Decision_NoTrigger"><di:waypoint x="1474" y="384"/><di:waypoint x="1474" y="430"/><bpmndi:BPMNLabel><dc:Bounds x="1376" y="411" width="82" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Decision_NoTrigger" bpmnElement="F_Decision_NoTrigger"><di:waypoint x="1474" y="384"/><di:waypoint x="1474" y="430"/><bpmndi:BPMNLabel><dc:Bounds x="1370" y="411" width="91" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_DraftQueue_Review" bpmnElement="F_DraftQueue_Review"><di:waypoint x="171" y="586"/><di:waypoint x="215" y="586"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_Review_ApproveChoice" bpmnElement="F_Review_ApproveChoice"><di:waypoint x="421" y="586"/><di:waypoint x="460" y="586"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="DI_F_ApproveChoice_Reject" bpmnElement="F_ApproveChoice_Reject"><di:waypoint x="508" y="586"/><di:waypoint x="552" y="586"/><bpmndi:BPMNLabel><dc:Bounds x="510" y="566" width="33" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
