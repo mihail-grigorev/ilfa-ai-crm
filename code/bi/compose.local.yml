@@ -1,0 +1,7 @@
+services:
+  superset:
+    networks: [default, crm]
+networks:
+  crm:
+    external: true
+    name: ${BI_CRM_NETWORK:-code_default}

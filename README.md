@@ -104,3 +104,28 @@ PySpark берёт согласованный снимок `v_all_visits`, ис�
 в той же транзакции. Обработчик публикует его в `offers.approved` с ключом
 `offer_id`. Событие содержит `event_id`, `offer_id` и `approved_at`.
 Потребители могут использовать `event_id` для дедупликации при повторной доставке.
+
+#### Аналитика в Apache Superset
+
+Superset запускается отдельным Compose-проектом со своей базой метаданных.
+Пакет находится в `code/bi`. Примените `clickhouse.sql` к аналитической
+базе CRM, а `postgres.sql` — к операционной. Дайте отдельным BI-учётным
+записям право чтения представлений `bi_clinic_monthly`, `bi_rfm_segments`,
+`bi.return_funnel` и `bi.return_summary`. Для PostgreSQL также требуется
+`USAGE` на схему `bi`.
+
+В каталоге `code/bi` скопируйте `.env.example` в `.env` и задайте свои
+секреты и URI источников. Для подключения к CRM в том же Docker Engine
+укажите имя её сети в `BI_CRM_NETWORK` или используйте `code_default`.
+
+```bash
+docker compose -p ilfa-bi -f compose.yml -f compose.local.yml up -d --build
+docker compose -p ilfa-bi -f compose.yml -f compose.local.yml exec superset sh -c 'superset fab create-admin --username "$BI_ADMIN_USERNAME" --firstname Ilfa --lastname BI --email admin@ilfa.local --password "$BI_ADMIN_PASSWORD"'
+docker compose -p ilfa-bi -f compose.yml -f compose.local.yml exec superset /app/.venv/bin/python /app/bootstrap.py
+```
+
+Интерфейс доступен на http://127.0.0.1:18089. Bootstrap создаёт или обновляет
+три дашборда. Выручка в экономике основана на суммах зарегистрированных
+визитов. Воронка показывает конверсию в запись и ожидаемую выручку по этим
+записям. Для фактического ROI нужны данные об оплатах, связанных с офферами,
+и о расходах кампании.

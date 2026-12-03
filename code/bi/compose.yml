@@ -1,0 +1,37 @@
+services:
+  metadata:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: superset
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: ${BI_METADATA_PASSWORD:?Set BI_METADATA_PASSWORD}
+    volumes:
+      - metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "superset"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  superset:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SUPERSET_CONFIG_PATH: /app/superset_config.py
+    ports:
+      - "127.0.0.1:${BI_PORT:-18089}:8088"
+    depends_on:
+      metadata:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        superset db upgrade
+        superset init
+        exec gunicorn --bind 0.0.0.0:8088 --workers 2 --timeout 120 "superset.app:create_app()"
+
+volumes:
+  metadata:
