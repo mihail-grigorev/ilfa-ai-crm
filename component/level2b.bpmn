@@ -1,392 +1,324 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definitions_Ilfa_ToBe" targetNamespace="http://ilfa.clinic/bpmn/to-be" exporter="Camunda Modeler" exporterVersion="4.11.1">
-  <bpmn:collaboration id="Collaboration_ToBe">
-    <bpmn:participant id="Participant_IlfaToBe" name="Сеть клиник «Ильфа» + «Ильфа AI-CRM» (Процесс TO-BE)" processRef="Process_ToBe" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_IlfaCurrent" targetNamespace="http://ilfa.clinic/bpmn/current">
+  <bpmn:collaboration id="Collaboration_IlfaCurrent">
+    <bpmn:participant id="Import" name="Приём и анализ визитов" processRef="Process_Import"/>
+    <bpmn:participant id="Offers" name="Модерация и работа колл-центра" processRef="Process_Offers"/>
+    <bpmn:participant id="Analytics" name="Ночной пакетный пересчёт" processRef="Process_Analytics"/>
   </bpmn:collaboration>
-  <bpmn:process id="Process_ToBe" isExecutable="false">
-    <bpmn:laneSet id="LaneSet_ToBe">
-      <bpmn:lane id="Lane_AdminMIS" name="Администратор / Легаси МИС">
-        <bpmn:flowNodeRef>StartEvent_VisitDone</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_ExportXLS</bpmn:flowNodeRef>
+  <bpmn:process id="Process_Import" isExecutable="false">
+    <bpmn:laneSet id="Lanes_Import">
+      <bpmn:lane id="Admin" name="Администратор">
+        <bpmn:flowNodeRef>VisitReady</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Export</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_LambdaDE" name="Lambda DE (MinIO, Kafka, Spark, ClickHouse)">
-        <bpmn:flowNodeRef>Task_FileWatcher</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_Lambda</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_BatchETL</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_BatchDone</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_SpeedConsumer</bpmn:flowNodeRef>
+      <bpmn:lane id="Ingestion" name="Импорт и хранилище">
+        <bpmn:flowNodeRef>Upload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Raw</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>PublishVisit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Parse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>HasComments</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ProfileOnly</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_AISecurity" name="AI &#38; Security (PII Guard 152-ФЗ, Ollama)">
-        <bpmn:flowNodeRef>Task_PIIGuardNLP</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_DND</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_Trigger</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_ProfileUpdated</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_GenerateOffer</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_BlockDND</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_DND</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_Marketer" name="Маркетолог">
-        <bpmn:flowNodeRef>Task_ModerateOffer</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_Channel</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_VIPList</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_MassSend</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Event_PatientReply</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_Operator" name="Оператор колл-центра">
-        <bpmn:flowNodeRef>Task_CallPatient</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Task_BookInMIS</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>EndEvent_ROI</bpmn:flowNodeRef>
+      <bpmn:lane id="AI" name="AI и правила CRM">
+        <bpmn:flowNodeRef>Analyze</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>DraftReady</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>FlagDnd</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StopContact</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>NoTrigger</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="StartEvent_VisitDone" name="Завершён приём пациента в МИС">
-      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    <bpmn:startEvent id="VisitReady" name="Визит завершён">
+      <bpmn:outgoing>F_VisitReady_Export</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Task_ExportXLS" name="Выгрузить .xls в локальную папку">
-      <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    <bpmn:userTask id="Export" name="Выгрузить Excel из МИС">
+      <bpmn:incoming>F_VisitReady_Export</bpmn:incoming>
+      <bpmn:outgoing>F_Export_Upload</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="Task_FileWatcher" name="File Watcher: загрузка в MinIO + Kafka (visits.raw)">
-      <bpmn:incoming>Flow_2</bpmn:incoming>
-      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    <bpmn:serviceTask id="Upload" name="Передать файл в FastAPI">
+      <bpmn:documentation>Electron File Watcher отслеживает локальную папку. Файлы также можно загрузить вручную через интерфейс.</bpmn:documentation>
+      <bpmn:incoming>F_Export_Upload</bpmn:incoming>
+      <bpmn:outgoing>F_Upload_Raw</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:parallelGateway id="Gateway_Lambda" name="Lambda-ветвление">
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:outgoing>Flow_4_Batch</bpmn:outgoing>
-      <bpmn:outgoing>Flow_5_Speed</bpmn:outgoing>
-    </bpmn:parallelGateway>
-    <bpmn:serviceTask id="Task_BatchETL" name="Batch (ночью): Airflow + PySpark → RFM, LTV, ClickHouse">
-      <bpmn:incoming>Flow_4_Batch</bpmn:incoming>
-      <bpmn:outgoing>Flow_6_BatchEnd</bpmn:outgoing>
+    <bpmn:serviceTask id="Raw" name="Сохранить файл в MinIO и задание в PostgreSQL">
+      <bpmn:incoming>F_Upload_Raw</bpmn:incoming>
+      <bpmn:outgoing>F_Raw_PublishVisit</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="EndEvent_BatchDone" name="Витрины BI (Superset) обновлены">
-      <bpmn:incoming>Flow_6_BatchEnd</bpmn:incoming>
-    </bpmn:endEvent>
-    <bpmn:serviceTask id="Task_SpeedConsumer" name="Speed (реалтайм): парсинг 1 .xls → ClickHouse (rt_visits)">
-      <bpmn:incoming>Flow_5_Speed</bpmn:incoming>
-      <bpmn:outgoing>Flow_7_ToAI</bpmn:outgoing>
+    <bpmn:serviceTask id="PublishVisit" name="Опубликовать visits.raw в Kafka">
+      <bpmn:incoming>F_Raw_PublishVisit</bpmn:incoming>
+      <bpmn:outgoing>F_PublishVisit_Parse</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="Task_PIIGuardNLP" name="PII Guard (152-ФЗ) + Ollama NLP: извлечение флагов">
-      <bpmn:incoming>Flow_7_ToAI</bpmn:incoming>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    <bpmn:serviceTask id="Parse" name="Прочитать файл, исключить дубли и сохранить визиты">
+      <bpmn:documentation>Обработчик Kafka скачивает файл из MinIO, проверяет SHA-256 и сохраняет визиты в ClickHouse. Профили обновляются в PostgreSQL.</bpmn:documentation>
+      <bpmn:incoming>F_PublishVisit_Parse</bpmn:incoming>
+      <bpmn:outgoing>F_Parse_HasComments</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Gateway_DND" name="Флаг «Do Not Disturb»?">
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9_DNDYes</bpmn:outgoing>
-      <bpmn:outgoing>Flow_10_DNDNo</bpmn:outgoing>
+    <bpmn:exclusiveGateway id="HasComments" name="Есть комментарии?">
+      <bpmn:incoming>F_Parse_HasComments</bpmn:incoming>
+      <bpmn:outgoing>F_HasComments_ProfileOnly</bpmn:outgoing>
+      <bpmn:outgoing>F_HasComments_Analyze</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:exclusiveGateway id="Gateway_Trigger" name="Сработал триггер возврата?">
-      <bpmn:incoming>Flow_10_DNDNo</bpmn:incoming>
-      <bpmn:outgoing>Flow_12_TrigNo</bpmn:outgoing>
-      <bpmn:outgoing>Flow_13_TrigYes</bpmn:outgoing>
+    <bpmn:endEvent id="ProfileOnly" name="Профиль обновлён">
+      <bpmn:incoming>F_HasComments_ProfileOnly</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Analyze" name="Обезличить данные и проанализировать комментарии">
+      <bpmn:documentation>PII Guard, Ollama, резервный API и автономные правила.</bpmn:documentation>
+      <bpmn:incoming>F_HasComments_Analyze</bpmn:incoming>
+      <bpmn:outgoing>F_Analyze_Decision</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Decision">
+      <bpmn:incoming>F_Analyze_Decision</bpmn:incoming>
+      <bpmn:outgoing>F_Decision_Draft</bpmn:outgoing>
+      <bpmn:outgoing>F_Decision_FlagDnd</bpmn:outgoing>
+      <bpmn:outgoing>F_Decision_NoTrigger</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:endEvent id="EndEvent_ProfileUpdated" name="Профиль 360° обновлён">
-      <bpmn:incoming>Flow_12_TrigNo</bpmn:incoming>
+    <bpmn:serviceTask id="Draft" name="Сохранить черновик оффера и скрипт">
+      <bpmn:incoming>F_Decision_Draft</bpmn:incoming>
+      <bpmn:outgoing>F_Draft_DraftReady</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="DraftReady" name="Черновик доступен">
+      <bpmn:incoming>F_Draft_DraftReady</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="Task_GenerateOffer" name="Ollama: генерация оффера + скрипта (Draft)">
-      <bpmn:incoming>Flow_13_TrigYes</bpmn:incoming>
-      <bpmn:outgoing>Flow_14_ToMarketer</bpmn:outgoing>
+    <bpmn:serviceTask id="FlagDnd" name="Сохранить запрет контакта до даты DND">
+      <bpmn:incoming>F_Decision_FlagDnd</bpmn:incoming>
+      <bpmn:outgoing>F_FlagDnd_StopContact</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:userTask id="Task_ModerateOffer" name="Human-in-the-Loop: проверка и одобрение (Approved)">
-      <bpmn:incoming>Flow_14_ToMarketer</bpmn:incoming>
-      <bpmn:outgoing>Flow_15</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:exclusiveGateway id="Gateway_Channel" name="Сегмент VIP / сложное лечение?">
-      <bpmn:incoming>Flow_15</bpmn:incoming>
-      <bpmn:outgoing>Flow_16_VIP</bpmn:outgoing>
-      <bpmn:outgoing>Flow_17_Mass</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="Task_VIPList" name="Сформировать лист обзвона (.xlsx) и задачу со скриптом">
-      <bpmn:incoming>Flow_16_VIP</bpmn:incoming>
-      <bpmn:outgoing>Flow_18_VIPToOp</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:serviceTask id="Task_MassSend" name="Kafka (offers.approved) → Telegram / WhatsApp / .xlsx">
-      <bpmn:incoming>Flow_17_Mass</bpmn:incoming>
-      <bpmn:outgoing>Flow_19</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:intermediateCatchEvent id="Event_PatientReply" name="Получен отклик / заявка пациента">
-      <bpmn:incoming>Flow_19</bpmn:incoming>
-      <bpmn:outgoing>Flow_20_ReplyToOp</bpmn:outgoing>
-      <bpmn:messageEventDefinition id="MessageEventDefinition_1" />
-    </bpmn:intermediateCatchEvent>
-    <bpmn:userTask id="Task_CallPatient" name="Позвонить по AI-скрипту и подтвердить время">
-      <bpmn:incoming>Flow_18_VIPToOp</bpmn:incoming>
-      <bpmn:incoming>Flow_20_ReplyToOp</bpmn:incoming>
-      <bpmn:outgoing>Flow_21</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Task_BookInMIS" name="Внести запись в Легаси МИС и отметить статус в CRM">
-      <bpmn:incoming>Flow_21</bpmn:incoming>
-      <bpmn:outgoing>Flow_22</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:endEvent id="EndEvent_ROI" name="Пациент возвращён (ROI зафиксирован в Superset)">
-      <bpmn:incoming>Flow_22</bpmn:incoming>
+    <bpmn:endEvent id="StopContact">
+      <bpmn:incoming>F_FlagDnd_StopContact</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_VisitDone" targetRef="Task_ExportXLS" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_ExportXLS" targetRef="Task_FileWatcher" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_FileWatcher" targetRef="Gateway_Lambda" />
-    <bpmn:sequenceFlow id="Flow_4_Batch" name="Batch" sourceRef="Gateway_Lambda" targetRef="Task_BatchETL" />
-    <bpmn:sequenceFlow id="Flow_5_Speed" name="Speed" sourceRef="Gateway_Lambda" targetRef="Task_SpeedConsumer" />
-    <bpmn:sequenceFlow id="Flow_6_BatchEnd" sourceRef="Task_BatchETL" targetRef="EndEvent_BatchDone" />
-    <bpmn:sequenceFlow id="Flow_7_ToAI" sourceRef="Task_SpeedConsumer" targetRef="Task_PIIGuardNLP" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_PIIGuardNLP" targetRef="Gateway_DND" />
-    <bpmn:sequenceFlow id="Flow_9_DNDYes" name="Да" sourceRef="Gateway_DND" targetRef="Task_BlockDND" />
-    <bpmn:sequenceFlow id="Flow_10_DNDNo" name="Нет" sourceRef="Gateway_DND" targetRef="Gateway_Trigger" />
-    <bpmn:sequenceFlow id="Flow_11_DNDEnd" sourceRef="Task_BlockDND" targetRef="EndEvent_DND" />
-    <bpmn:sequenceFlow id="Flow_12_TrigNo" name="Нет" sourceRef="Gateway_Trigger" targetRef="EndEvent_ProfileUpdated" />
-    <bpmn:sequenceFlow id="Flow_13_TrigYes" name="Да" sourceRef="Gateway_Trigger" targetRef="Task_GenerateOffer" />
-    <bpmn:sequenceFlow id="Flow_14_ToMarketer" sourceRef="Task_GenerateOffer" targetRef="Task_ModerateOffer" />
-    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_ModerateOffer" targetRef="Gateway_Channel" />
-    <bpmn:sequenceFlow id="Flow_16_VIP" name="Да (VIP)" sourceRef="Gateway_Channel" targetRef="Task_VIPList" />
-    <bpmn:sequenceFlow id="Flow_17_Mass" name="Нет (Массовый)" sourceRef="Gateway_Channel" targetRef="Task_MassSend" />
-    <bpmn:sequenceFlow id="Flow_18_VIPToOp" sourceRef="Task_VIPList" targetRef="Task_CallPatient" />
-    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_MassSend" targetRef="Event_PatientReply" />
-    <bpmn:sequenceFlow id="Flow_20_ReplyToOp" sourceRef="Event_PatientReply" targetRef="Task_CallPatient" />
-    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_CallPatient" targetRef="Task_BookInMIS" />
-    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_BookInMIS" targetRef="EndEvent_ROI" />
-    <bpmn:serviceTask id="Task_BlockDND" name="Блокировка контакта до даты из комментария">
-      <bpmn:incoming>Flow_9_DNDYes</bpmn:incoming>
-      <bpmn:outgoing>Flow_11_DNDEnd</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:endEvent id="EndEvent_DND" name="Контакт отложен (защита лояльности)">
-      <bpmn:incoming>Flow_11_DNDEnd</bpmn:incoming>
+    <bpmn:endEvent id="NoTrigger" name="Без оффера">
+      <bpmn:incoming>F_Decision_NoTrigger</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_VisitReady_Export" sourceRef="VisitReady" targetRef="Export"/>
+    <bpmn:sequenceFlow id="F_Export_Upload" sourceRef="Export" targetRef="Upload"/>
+    <bpmn:sequenceFlow id="F_Upload_Raw" sourceRef="Upload" targetRef="Raw"/>
+    <bpmn:sequenceFlow id="F_Raw_PublishVisit" sourceRef="Raw" targetRef="PublishVisit"/>
+    <bpmn:sequenceFlow id="F_PublishVisit_Parse" sourceRef="PublishVisit" targetRef="Parse"/>
+    <bpmn:sequenceFlow id="F_Parse_HasComments" sourceRef="Parse" targetRef="HasComments"/>
+    <bpmn:sequenceFlow id="F_HasComments_ProfileOnly" sourceRef="HasComments" targetRef="ProfileOnly" name="Нет"/>
+    <bpmn:sequenceFlow id="F_HasComments_Analyze" sourceRef="HasComments" targetRef="Analyze" name="Да"/>
+    <bpmn:sequenceFlow id="F_Analyze_Decision" sourceRef="Analyze" targetRef="Decision"/>
+    <bpmn:sequenceFlow id="F_Decision_Draft" sourceRef="Decision" targetRef="Draft" name="Триггер возврата"/>
+    <bpmn:sequenceFlow id="F_Draft_DraftReady" sourceRef="Draft" targetRef="DraftReady"/>
+    <bpmn:sequenceFlow id="F_Decision_FlagDnd" sourceRef="Decision" targetRef="FlagDnd" name="DND"/>
+    <bpmn:sequenceFlow id="F_FlagDnd_StopContact" sourceRef="FlagDnd" targetRef="StopContact"/>
+    <bpmn:sequenceFlow id="F_Decision_NoTrigger" sourceRef="Decision" targetRef="NoTrigger" name="Нет триггера"/>
   </bpmn:process>
-  <bpmndi:BPMNDiagram id="BPMNDiagram_ToBe">
-    <bpmndi:BPMNPlane id="BPMNPlane_ToBe" bpmnElement="Collaboration_ToBe">
-      <bpmndi:BPMNShape id="Participant_IlfaToBe_di" bpmnElement="Participant_IlfaToBe" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1780" height="1000" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Operator_di" bpmnElement="Lane_Operator" isHorizontal="true">
-        <dc:Bounds x="190" y="920" width="1750" height="160" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_Marketer_di" bpmnElement="Lane_Marketer" isHorizontal="true">
-        <dc:Bounds x="190" y="700" width="1750" height="220" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_AISecurity_di" bpmnElement="Lane_AISecurity" isHorizontal="true">
-        <dc:Bounds x="190" y="480" width="1750" height="220" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_LambdaDE_di" bpmnElement="Lane_LambdaDE" isHorizontal="true">
-        <dc:Bounds x="190" y="260" width="1750" height="220" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_AdminMIS_di" bpmnElement="Lane_AdminMIS" isHorizontal="true">
-        <dc:Bounds x="190" y="80" width="1750" height="180" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
-        <di:waypoint x="1800" y="1000" />
-        <di:waypoint x="1852" y="1000" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
-        <di:waypoint x="1630" y="1000" />
-        <di:waypoint x="1680" y="1000" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_20_ReplyToOp_di" bpmnElement="Flow_20_ReplyToOp">
-        <di:waypoint x="1570" y="873" />
-        <di:waypoint x="1570" y="960" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
-        <di:waypoint x="1500" y="855" />
-        <di:waypoint x="1552" y="855" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_18_VIPToOp_di" bpmnElement="Flow_18_VIPToOp">
-        <di:waypoint x="1500" y="745" />
-        <di:waypoint x="1530" y="745" />
-        <di:waypoint x="1530" y="960" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_17_Mass_di" bpmnElement="Flow_17_Mass">
-        <di:waypoint x="1290" y="795" />
-        <di:waypoint x="1290" y="855" />
-        <di:waypoint x="1370" y="855" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1295" y="837" width="80" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_16_VIP_di" bpmnElement="Flow_16_VIP">
-        <di:waypoint x="1315" y="770" />
-        <di:waypoint x="1340" y="770" />
-        <di:waypoint x="1340" y="745" />
-        <di:waypoint x="1370" y="745" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1318" y="725" width="44" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="1210" y="770" />
-        <di:waypoint x="1265" y="770" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_14_ToMarketer_di" bpmnElement="Flow_14_ToMarketer">
-        <di:waypoint x="1145" y="580" />
-        <di:waypoint x="1145" y="730" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_13_TrigYes_di" bpmnElement="Flow_13_TrigYes">
-        <di:waypoint x="1015" y="540" />
-        <di:waypoint x="1080" y="540" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1040" y="522" width="14" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_12_TrigNo_di" bpmnElement="Flow_12_TrigNo">
-        <di:waypoint x="990" y="565" />
-        <di:waypoint x="990" y="627" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="998" y="588" width="20" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_11_DNDEnd_di" bpmnElement="Flow_11_DNDEnd">
-        <di:waypoint x="825" y="645" />
-        <di:waypoint x="854" y="645" />
-        <di:waypoint x="854" y="620" />
-        <di:waypoint x="882" y="620" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_10_DNDNo_di" bpmnElement="Flow_10_DNDNo">
-        <di:waypoint x="845" y="540" />
-        <di:waypoint x="965" y="540" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="895" y="522" width="20" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_9_DNDYes_di" bpmnElement="Flow_9_DNDYes">
-        <di:waypoint x="804" y="549" />
-        <di:waypoint x="770" y="570" />
-        <di:waypoint x="770" y="610" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="779" y="566" width="14" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="740" y="540" />
-        <di:waypoint x="795" y="540" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_7_ToAI_di" bpmnElement="Flow_7_ToAI">
-        <di:waypoint x="675" y="455" />
-        <di:waypoint x="675" y="500" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_6_BatchEnd_di" bpmnElement="Flow_6_BatchEnd">
-        <di:waypoint x="740" y="310" />
-        <di:waypoint x="802" y="310" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_5_Speed_di" bpmnElement="Flow_5_Speed">
-        <di:waypoint x="530" y="395" />
-        <di:waypoint x="530" y="420" />
-        <di:waypoint x="610" y="420" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="550" y="402" width="34" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_4_Batch_di" bpmnElement="Flow_4_Batch">
-        <di:waypoint x="530" y="345" />
-        <di:waypoint x="530" y="310" />
-        <di:waypoint x="610" y="310" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="550" y="292" width="30" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="450" y="370" />
-        <di:waypoint x="505" y="370" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="390" y="210" />
-        <di:waypoint x="390" y="330" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="278" y="170" />
-        <di:waypoint x="330" y="170" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="StartEvent_VisitDone_di" bpmnElement="StartEvent_VisitDone">
-        <dc:Bounds x="242" y="152" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="218" y="195" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_ExportXLS_di" bpmnElement="Task_ExportXLS">
-        <dc:Bounds x="330" y="130" width="120" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_FileWatcher_di" bpmnElement="Task_FileWatcher">
-        <dc:Bounds x="330" y="330" width="120" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_Lambda_di" bpmnElement="Gateway_Lambda">
-        <dc:Bounds x="505" y="345" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="485" y="402" width="90" height="14" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_BatchETL_di" bpmnElement="Task_BatchETL">
-        <dc:Bounds x="610" y="275" width="130" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="EndEvent_BatchDone_di" bpmnElement="EndEvent_BatchDone">
-        <dc:Bounds x="802" y="292" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="778" y="335" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_SpeedConsumer_di" bpmnElement="Task_SpeedConsumer">
-        <dc:Bounds x="610" y="385" width="130" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_PIIGuardNLP_di" bpmnElement="Task_PIIGuardNLP" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
-        <dc:Bounds x="610" y="500" width="130" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_DND_di" bpmnElement="Gateway_DND" isMarkerVisible="true" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
-        <dc:Bounds x="795" y="515" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="783" y="485" width="74" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_Trigger_di" bpmnElement="Gateway_Trigger" isMarkerVisible="true">
-        <dc:Bounds x="965" y="515" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="948" y="485" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="EndEvent_ProfileUpdated_di" bpmnElement="EndEvent_ProfileUpdated">
-        <dc:Bounds x="972" y="627" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="950" y="668" width="80" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_GenerateOffer_di" bpmnElement="Task_GenerateOffer">
-        <dc:Bounds x="1080" y="500" width="130" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_ModerateOffer_di" bpmnElement="Task_ModerateOffer" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
-        <dc:Bounds x="1080" y="730" width="130" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_Channel_di" bpmnElement="Gateway_Channel" isMarkerVisible="true">
-        <dc:Bounds x="1265" y="745" width="50" height="50" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1248" y="710" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_VIPList_di" bpmnElement="Task_VIPList">
-        <dc:Bounds x="1370" y="710" width="130" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_MassSend_di" bpmnElement="Task_MassSend">
-        <dc:Bounds x="1370" y="820" width="130" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_PatientReply_di" bpmnElement="Event_PatientReply">
-        <dc:Bounds x="1552" y="837" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1595" y="838" width="84" height="27" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_CallPatient_di" bpmnElement="Task_CallPatient">
-        <dc:Bounds x="1510" y="960" width="120" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_BookInMIS_di" bpmnElement="Task_BookInMIS">
-        <dc:Bounds x="1680" y="960" width="120" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="EndEvent_ROI_di" bpmnElement="EndEvent_ROI" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
-        <dc:Bounds x="1852" y="982" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="1826" y="1025" width="88" height="40" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_BlockDND_di" bpmnElement="Task_BlockDND">
-        <dc:Bounds x="715" y="610" width="110" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="EndEvent_DND_di" bpmnElement="EndEvent_DND">
-        <dc:Bounds x="882" y="602" width="36" height="36" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="857" y="643" width="86" height="40" />
-        </bpmndi:BPMNLabel>
-      </bpmndi:BPMNShape>
+  <bpmn:process id="Process_Offers" isExecutable="false">
+    <bpmn:laneSet id="Lanes_Offers">
+      <bpmn:lane id="Marketing" name="Маркетолог">
+        <bpmn:flowNodeRef>DraftQueue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ApproveChoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="CRM" name="API и Kafka">
+        <bpmn:flowNodeRef>CheckDnd</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Blocked</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Commit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>PublishOffer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EventReady</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Operator" name="Колл-центр">
+        <bpmn:flowNodeRef>Call</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Update</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Result</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="DraftQueue" name="Очередь черновиков">
+      <bpmn:outgoing>F_DraftQueue_Review</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Review" name="Проверить и отредактировать оффер">
+      <bpmn:incoming>F_DraftQueue_Review</bpmn:incoming>
+      <bpmn:outgoing>F_Review_ApproveChoice</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ApproveChoice" name="Одобрить?">
+      <bpmn:incoming>F_Review_ApproveChoice</bpmn:incoming>
+      <bpmn:outgoing>F_ApproveChoice_Reject</bpmn:outgoing>
+      <bpmn:outgoing>F_ApproveChoice_CheckDnd</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Reject" name="Отклонить оффер">
+      <bpmn:incoming>F_ApproveChoice_Reject</bpmn:incoming>
+      <bpmn:outgoing>F_Reject_Rejected</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Rejected" name="Отклонён">
+      <bpmn:incoming>F_Reject_Rejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="CheckDnd" name="Активен DND?">
+      <bpmn:incoming>F_ApproveChoice_CheckDnd</bpmn:incoming>
+      <bpmn:outgoing>F_CheckDnd_Blocked</bpmn:outgoing>
+      <bpmn:outgoing>F_CheckDnd_Commit</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Blocked" name="Одобрение заблокировано">
+      <bpmn:incoming>F_CheckDnd_Blocked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Commit" name="Одобрить оффер и сохранить задачу оператору">
+      <bpmn:documentation>Статус Approved, задача оператору и запись для публикации Kafka сохраняются в одной транзакции. Повторное одобрение не создаёт ещё одну задачу.</bpmn:documentation>
+      <bpmn:incoming>F_CheckDnd_Commit</bpmn:incoming>
+      <bpmn:outgoing>F_Commit_Fork</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Fork">
+      <bpmn:incoming>F_Commit_Fork</bpmn:incoming>
+      <bpmn:outgoing>F_Fork_PublishOffer</bpmn:outgoing>
+      <bpmn:outgoing>F_Fork_Call</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="PublishOffer" name="Опубликовать offers.approved в Kafka">
+      <bpmn:incoming>F_Fork_PublishOffer</bpmn:incoming>
+      <bpmn:outgoing>F_PublishOffer_EventReady</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EventReady" name="Событие опубликовано">
+      <bpmn:incoming>F_PublishOffer_EventReady</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Call" name="Взять задачу или .xlsx и связаться с пациентом">
+      <bpmn:documentation>Лист обзвона и одобренные офферы можно выгрузить в Excel. Оператор связывается с пациентом вручную.</bpmn:documentation>
+      <bpmn:incoming>F_Fork_Call</bpmn:incoming>
+      <bpmn:outgoing>F_Call_Update</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Update" name="Записать в МИС при согласии и отметить результат в CRM">
+      <bpmn:documentation>При согласии оператор вручную записывает пациента в расписание МИС и ставит статус «Записан в МИС» в CRM.</bpmn:documentation>
+      <bpmn:incoming>F_Call_Update</bpmn:incoming>
+      <bpmn:outgoing>F_Update_Result</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Result" name="Статус обновлён">
+      <bpmn:incoming>F_Update_Result</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_DraftQueue_Review" sourceRef="DraftQueue" targetRef="Review"/>
+    <bpmn:sequenceFlow id="F_Review_ApproveChoice" sourceRef="Review" targetRef="ApproveChoice"/>
+    <bpmn:sequenceFlow id="F_ApproveChoice_Reject" sourceRef="ApproveChoice" targetRef="Reject" name="Нет"/>
+    <bpmn:sequenceFlow id="F_Reject_Rejected" sourceRef="Reject" targetRef="Rejected"/>
+    <bpmn:sequenceFlow id="F_ApproveChoice_CheckDnd" sourceRef="ApproveChoice" targetRef="CheckDnd" name="Да"/>
+    <bpmn:sequenceFlow id="F_CheckDnd_Blocked" sourceRef="CheckDnd" targetRef="Blocked" name="Да"/>
+    <bpmn:sequenceFlow id="F_CheckDnd_Commit" sourceRef="CheckDnd" targetRef="Commit" name="Нет"/>
+    <bpmn:sequenceFlow id="F_Commit_Fork" sourceRef="Commit" targetRef="Fork"/>
+    <bpmn:sequenceFlow id="F_Fork_PublishOffer" sourceRef="Fork" targetRef="PublishOffer"/>
+    <bpmn:sequenceFlow id="F_PublishOffer_EventReady" sourceRef="PublishOffer" targetRef="EventReady"/>
+    <bpmn:sequenceFlow id="F_Fork_Call" sourceRef="Fork" targetRef="Call"/>
+    <bpmn:sequenceFlow id="F_Call_Update" sourceRef="Call" targetRef="Update"/>
+    <bpmn:sequenceFlow id="F_Update_Result" sourceRef="Update" targetRef="Result"/>
+  </bpmn:process>
+  <bpmn:process id="Process_Analytics" isExecutable="false">
+    <bpmn:laneSet id="Lanes_Analytics">
+      <bpmn:lane id="Batch" name="Airflow и PySpark">
+        <bpmn:flowNodeRef>Night</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Snapshot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StageParquet</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Recalculate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Refresh</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Complete</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Night" name="02:00 по Москве">
+      <bpmn:documentation>Расписание DAG ilfa_nightly_rfm_ltv в часовом поясе Europe/Moscow.</bpmn:documentation>
+      <bpmn:outgoing>F_Night_Snapshot</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_Night"><bpmn:timeCycle xsi:type="bpmn:tFormalExpression">0 2 * * *</bpmn:timeCycle></bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Snapshot" name="Сформировать снимок визитов из ClickHouse">
+      <bpmn:incoming>F_Night_Snapshot</bpmn:incoming>
+      <bpmn:outgoing>F_Snapshot_StageParquet</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="StageParquet" name="Поместить временный Parquet в MinIO">
+      <bpmn:incoming>F_Snapshot_StageParquet</bpmn:incoming>
+      <bpmn:outgoing>F_StageParquet_Recalculate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Recalculate" name="Рассчитать RFM и LTV в PySpark">
+      <bpmn:incoming>F_StageParquet_Recalculate</bpmn:incoming>
+      <bpmn:outgoing>F_Recalculate_Refresh</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Refresh" name="Обновить витрины ClickHouse и профили PostgreSQL">
+      <bpmn:incoming>F_Recalculate_Refresh</bpmn:incoming>
+      <bpmn:outgoing>F_Refresh_Complete</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Complete" name="Данные доступны в CRM и Superset">
+      <bpmn:incoming>F_Refresh_Complete</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_Night_Snapshot" sourceRef="Night" targetRef="Snapshot"/>
+    <bpmn:sequenceFlow id="F_Snapshot_StageParquet" sourceRef="Snapshot" targetRef="StageParquet"/>
+    <bpmn:sequenceFlow id="F_StageParquet_Recalculate" sourceRef="StageParquet" targetRef="Recalculate"/>
+    <bpmn:sequenceFlow id="F_Recalculate_Refresh" sourceRef="Recalculate" targetRef="Refresh"/>
+    <bpmn:sequenceFlow id="F_Refresh_Complete" sourceRef="Refresh" targetRef="Complete"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_IlfaCurrent">
+    <bpmndi:BPMNPlane id="Plane_IlfaCurrent" bpmnElement="Collaboration_IlfaCurrent">
+      <bpmndi:BPMNShape id="DI_Import" bpmnElement="Import" isHorizontal="true" bioc:fill="#ffffff" bioc:stroke="#486078" color:background-color="#ffffff" color:border-color="#486078"><dc:Bounds x="28" y="30" width="1940" height="460"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Admin" bpmnElement="Admin" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="30" width="1910" height="120"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_VisitReady" bpmnElement="VisitReady" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="135" y="63" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="80" y="107" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Export" bpmnElement="Export" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="224" y="47" width="166" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Ingestion" bpmnElement="Ingestion" isHorizontal="true" bioc:fill="#f0f8f7" bioc:stroke="#637c92" color:background-color="#f0f8f7" color:border-color="#637c92"><dc:Bounds x="58" y="150" width="1910" height="145"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Upload" bpmnElement="Upload" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="410" y="187" width="166" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Raw" bpmnElement="Raw" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="615" y="187" width="194" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_PublishVisit" bpmnElement="PublishVisit" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="847" y="187" width="166" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Parse" bpmnElement="Parse" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="1052" y="187" width="194" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_HasComments" bpmnElement="HasComments" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="1283" y="197" width="48" height="48"/><bpmndi:BPMNLabel><dc:Bounds x="1228" y="253" width="158" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_ProfileOnly" bpmnElement="ProfileOnly" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1450" y="203" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1395" y="247" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_AI" bpmnElement="AI" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="295" width="1910" height="195"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Analyze" bpmnElement="Analyze" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="1210" y="326" width="194" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Decision" bpmnElement="Decision" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="1450" y="336" width="48" height="48"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Draft" bpmnElement="Draft" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="1587" y="326" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_DraftReady" bpmnElement="DraftReady" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1844" y="342" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1789" y="386" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_FlagDnd" bpmnElement="FlagDnd" bioc:fill="#fff0ec" bioc:stroke="#a65344" color:background-color="#fff0ec" color:border-color="#a65344"><dc:Bounds x="1587" y="412" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_StopContact" bpmnElement="StopContact" bioc:fill="#fff0ec" bioc:stroke="#a65344" color:background-color="#fff0ec" color:border-color="#a65344"><dc:Bounds x="1844" y="428" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_NoTrigger" bpmnElement="NoTrigger" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1456" y="430" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1401" y="468" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Offers" bpmnElement="Offers" isHorizontal="true" bioc:fill="#ffffff" bioc:stroke="#486078" color:background-color="#ffffff" color:border-color="#486078"><dc:Bounds x="28" y="530" width="1940" height="432"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Marketing" bpmnElement="Marketing" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="530" width="1910" height="128"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_DraftQueue" bpmnElement="DraftQueue" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="135" y="568" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="80" y="612" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Review" bpmnElement="Review" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="215" y="552" width="206" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_ApproveChoice" bpmnElement="ApproveChoice" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="460" y="562" width="48" height="48"/><bpmndi:BPMNLabel><dc:Bounds x="405" y="618" width="158" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Reject" bpmnElement="Reject" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="552" y="552" width="166" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Rejected" bpmnElement="Rejected" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="762" y="568" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="707" y="612" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_CRM" bpmnElement="CRM" isHorizontal="true" bioc:fill="#f0f8f7" bioc:stroke="#637c92" color:background-color="#f0f8f7" color:border-color="#637c92"><dc:Bounds x="58" y="658" width="1910" height="180"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_CheckDnd" bpmnElement="CheckDnd" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="460" y="702" width="48" height="48"/><bpmndi:BPMNLabel><dc:Bounds x="405" y="758" width="158" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Blocked" bpmnElement="Blocked" bioc:fill="#fff0ec" bioc:stroke="#a65344" color:background-color="#fff0ec" color:border-color="#a65344"><dc:Bounds x="602" y="708" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="547" y="752" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Commit" bpmnElement="Commit" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="711" y="757" width="205" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Fork" bpmnElement="Fork" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="966" y="767" width="48" height="48"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_PublishOffer" bpmnElement="PublishOffer" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="1099" y="757" width="188" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_EventReady" bpmnElement="EventReady" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1341" y="773" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1286" y="817" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Operator" bpmnElement="Operator" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="838" width="1910" height="124"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Call" bpmnElement="Call" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="1099" y="862" width="205" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Update" bpmnElement="Update" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="1350" y="862" width="214" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Result" bpmnElement="Result" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1621" y="878" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1566" y="922" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Analytics" bpmnElement="Analytics" isHorizontal="true" bioc:fill="#ffffff" bioc:stroke="#486078" color:background-color="#ffffff" color:border-color="#486078"><dc:Bounds x="28" y="1002" width="1940" height="128"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Batch" bpmnElement="Batch" isHorizontal="true" bioc:fill="#f0f8f7" bioc:stroke="#637c92" color:background-color="#f0f8f7" color:border-color="#637c92"><dc:Bounds x="58" y="1002" width="1910" height="128"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Night" bpmnElement="Night" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="135" y="1044" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="80" y="1088" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Snapshot" bpmnElement="Snapshot" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="224" y="1028" width="206" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_StageParquet" bpmnElement="StageParquet" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="480" y="1028" width="195" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Recalculate" bpmnElement="Recalculate" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="725" y="1028" width="185" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Refresh" bpmnElement="Refresh" bioc:fill="#e9f8f5" bioc:stroke="#287c72" color:background-color="#e9f8f5" color:border-color="#287c72"><dc:Bounds x="960" y="1028" width="214" height="68"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Complete" bpmnElement="Complete" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1250" y="1044" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1195" y="1088" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DI_F_VisitReady_Export" bpmnElement="F_VisitReady_Export"><di:waypoint x="171" y="81"/><di:waypoint x="224" y="81"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Export_Upload" bpmnElement="F_Export_Upload"><di:waypoint x="390" y="81"/><di:waypoint x="399" y="81"/><di:waypoint x="399" y="221"/><di:waypoint x="410" y="221"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Upload_Raw" bpmnElement="F_Upload_Raw"><di:waypoint x="576" y="221"/><di:waypoint x="615" y="221"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Raw_PublishVisit" bpmnElement="F_Raw_PublishVisit"><di:waypoint x="809" y="221"/><di:waypoint x="847" y="221"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_PublishVisit_Parse" bpmnElement="F_PublishVisit_Parse"><di:waypoint x="1013" y="221"/><di:waypoint x="1052" y="221"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Parse_HasComments" bpmnElement="F_Parse_HasComments"><di:waypoint x="1246" y="221"/><di:waypoint x="1283" y="221"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_HasComments_ProfileOnly" bpmnElement="F_HasComments_ProfileOnly"><di:waypoint x="1331" y="221"/><di:waypoint x="1450" y="221"/><bpmndi:BPMNLabel><dc:Bounds x="1377" y="202" width="34" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_HasComments_Analyze" bpmnElement="F_HasComments_Analyze"><di:waypoint x="1307" y="245"/><di:waypoint x="1307" y="326"/><bpmndi:BPMNLabel><dc:Bounds x="1320" y="286" width="30" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Analyze_Decision" bpmnElement="F_Analyze_Decision"><di:waypoint x="1404" y="360"/><di:waypoint x="1450" y="360"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Decision_Draft" bpmnElement="F_Decision_Draft"><di:waypoint x="1474" y="336"/><di:waypoint x="1474" y="312"/><di:waypoint x="1679.5" y="312"/><di:waypoint x="1679.5" y="326"/><bpmndi:BPMNLabel><dc:Bounds x="1497" y="296" width="105" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Draft_DraftReady" bpmnElement="F_Draft_DraftReady"><di:waypoint x="1772" y="360"/><di:waypoint x="1844" y="360"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Decision_FlagDnd" bpmnElement="F_Decision_FlagDnd"><di:waypoint x="1498" y="360"/><di:waypoint x="1545" y="360"/><di:waypoint x="1545" y="446"/><di:waypoint x="1587" y="446"/><bpmndi:BPMNLabel><dc:Bounds x="1510" y="415" width="32" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_FlagDnd_StopContact" bpmnElement="F_FlagDnd_StopContact"><di:waypoint x="1772" y="446"/><di:waypoint x="1844" y="446"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Decision_NoTrigger" bpmnElement="F_Decision_NoTrigger"><di:waypoint x="1474" y="384"/><di:waypoint x="1474" y="430"/><bpmndi:BPMNLabel><dc:Bounds x="1376" y="411" width="82" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_DraftQueue_Review" bpmnElement="F_DraftQueue_Review"><di:waypoint x="171" y="586"/><di:waypoint x="215" y="586"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Review_ApproveChoice" bpmnElement="F_Review_ApproveChoice"><di:waypoint x="421" y="586"/><di:waypoint x="460" y="586"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_ApproveChoice_Reject" bpmnElement="F_ApproveChoice_Reject"><di:waypoint x="508" y="586"/><di:waypoint x="552" y="586"/><bpmndi:BPMNLabel><dc:Bounds x="510" y="566" width="33" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Reject_Rejected" bpmnElement="F_Reject_Rejected"><di:waypoint x="718" y="586"/><di:waypoint x="762" y="586"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_ApproveChoice_CheckDnd" bpmnElement="F_ApproveChoice_CheckDnd"><di:waypoint x="484" y="610"/><di:waypoint x="484" y="702"/><bpmndi:BPMNLabel><dc:Bounds x="490" y="658" width="27" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_CheckDnd_Blocked" bpmnElement="F_CheckDnd_Blocked"><di:waypoint x="508" y="726"/><di:waypoint x="602" y="726"/><bpmndi:BPMNLabel><dc:Bounds x="542" y="706" width="30" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_CheckDnd_Commit" bpmnElement="F_CheckDnd_Commit"><di:waypoint x="484" y="750"/><di:waypoint x="484" y="791"/><di:waypoint x="711" y="791"/><bpmndi:BPMNLabel><dc:Bounds x="535" y="778" width="35" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Commit_Fork" bpmnElement="F_Commit_Fork"><di:waypoint x="916" y="791"/><di:waypoint x="966" y="791"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Fork_PublishOffer" bpmnElement="F_Fork_PublishOffer"><di:waypoint x="1014" y="791"/><di:waypoint x="1099" y="791"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_PublishOffer_EventReady" bpmnElement="F_PublishOffer_EventReady"><di:waypoint x="1287" y="791"/><di:waypoint x="1341" y="791"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Fork_Call" bpmnElement="F_Fork_Call"><di:waypoint x="990" y="815"/><di:waypoint x="990" y="896"/><di:waypoint x="1099" y="896"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Call_Update" bpmnElement="F_Call_Update"><di:waypoint x="1304" y="896"/><di:waypoint x="1350" y="896"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Update_Result" bpmnElement="F_Update_Result"><di:waypoint x="1564" y="896"/><di:waypoint x="1621" y="896"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Night_Snapshot" bpmnElement="F_Night_Snapshot"><di:waypoint x="171" y="1062"/><di:waypoint x="224" y="1062"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Snapshot_StageParquet" bpmnElement="F_Snapshot_StageParquet"><di:waypoint x="430" y="1062"/><di:waypoint x="480" y="1062"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_StageParquet_Recalculate" bpmnElement="F_StageParquet_Recalculate"><di:waypoint x="675" y="1062"/><di:waypoint x="725" y="1062"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Recalculate_Refresh" bpmnElement="F_Recalculate_Refresh"><di:waypoint x="910" y="1062"/><di:waypoint x="960" y="1062"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DI_F_Refresh_Complete" bpmnElement="F_Refresh_Complete"><di:waypoint x="1174" y="1062"/><di:waypoint x="1250" y="1062"/></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

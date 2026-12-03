@@ -17,7 +17,7 @@
 ├── component/                     # Детальные схемы, потоки и процессы
 │   ├── ER-DIAGRAM.png             # ER-диаграмма Serving Layer (ClickHouse + PostgreSQL)
 │   ├── UML_Sequence.png           # Sequence-диаграмма пути визита № 104927.xls
-│   ├── level2b.bpmn               # Бизнес-процесс TO-BE (BPMN 2.0)
+│   ├── level2b.bpmn               # Текущий бизнес-процесс (BPMN 2.0)
 │   └── level3a.bpmn               # Бизнес-процесс AS-IS (BPMN 2.0)
 └── code/                          # C4 Level 4 — Реализация приложения
     ├── backend/                   # FastAPI, Auth/RBAC, PII Guard (152-ФЗ), ETL, Exports
@@ -48,11 +48,13 @@
 ### 3. Детальные схемы и процессы (`component/`)
 - **ER-модель Serving Layer** ([`component/ER-DIAGRAM.png`](component/ER-DIAGRAM.png))
 - **UML Sequence** ([`component/UML_Sequence.png`](component/UML_Sequence.png))
-- **BPMN 2.0 процессы:** [`component/level3a.bpmn`](component/level3a.bpmn) (`AS-IS`) → [`component/level2b.bpmn`](component/level2b.bpmn) (`TO-BE`)
+- **BPMN 2.0 процессы:** [`component/level3a.bpmn`](component/level3a.bpmn) (`AS-IS`) → [`component/level2b.bpmn`](component/level2b.bpmn) (текущая реализация)
 
 ![ER-диаграмма Serving Layer](component/ER-DIAGRAM.png)
 
 ![Sequence Diagram](component/UML_Sequence.png)
+
+![BPMN текущей реализации](component/level2b.png)
 
 ---
 
