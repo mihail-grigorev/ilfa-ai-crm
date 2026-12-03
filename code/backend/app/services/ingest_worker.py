@@ -1,3 +1,4 @@
+import json
 import logging
 import time
 from datetime import datetime
@@ -6,7 +7,7 @@ from uuid import UUID
 from kafka import KafkaConsumer, KafkaProducer
 
 from app.db.postgres import SessionLocal
-from app.models import IngestJob, VisitPublication
+from app.models import IngestJob, OfferPublication, VisitPublication
 from app.services.etl import process_ingest_job
 from app.services.raw_storage import read_upload
 
@@ -23,6 +24,25 @@ def publish_pending(producer):
         for entry in pending:
             key = str(entry.job_id).encode("ascii")
             producer.send(TOPIC, key=key, value=key).get(timeout=15)
+            entry.published_at = datetime.utcnow()
+
+
+def publish_approved_offers(producer):
+    with SessionLocal.begin() as db:
+        pending = (
+            db.query(OfferPublication)
+            .filter(OfferPublication.published_at.is_(None))
+            .order_by(OfferPublication.approved_at, OfferPublication.event_id)
+            .with_for_update(skip_locked=True).limit(10).all()
+        )
+        for entry in pending:
+            key = str(entry.offer_id).encode("ascii")
+            message = json.dumps({
+                "event_id": str(entry.event_id),
+                "offer_id": str(entry.offer_id),
+                "approved_at": entry.approved_at.isoformat() + "Z",
+            }).encode("utf-8")
+            producer.send("offers.approved", key=key, value=message).get(timeout=15)
             entry.published_at = datetime.utcnow()
 
 
@@ -43,6 +63,7 @@ def main():
     try:
         while True:
             publish_pending(producer)
+            publish_approved_offers(producer)
             for records in consumer.poll(timeout_ms=300).values():
                 for record in records:
                     consume(record)

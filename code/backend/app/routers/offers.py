@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import settings
 from app.db.clickhouse import get_ch_client
 from app.db.postgres import get_db
-from app.models import AiOffer, CallTask, ExportLog, PatientFlag, PatientProfile, User
+from app.models import AiOffer, CallTask, ExportLog, OfferPublication, PatientFlag, PatientProfile, User
 from app.schemas import (
     BulkApproveRequest,
     BulkApproveResponse,
@@ -284,7 +284,12 @@ def approve_bulk_offers(
     if payload.priority and payload.priority != "ALL":
         q = q.filter(AiOffer.priority == payload.priority)
 
-    offers = q.order_by(AiOffer.created_at.desc()).limit(payload.limit).all()
+    offers = (
+        q.order_by(AiOffer.created_at.desc(), AiOffer.offer_id)
+        .limit(payload.limit)
+        .with_for_update(of=AiOffer)
+        .all()
+    )
     now = datetime.utcnow()
     approved_count = 0
     tasks_created = 0
@@ -293,6 +298,7 @@ def approve_bulk_offers(
             continue
         offer.status = "Approved"
         offer.approved_at = now
+        db.add(OfferPublication(offer_id=offer.offer_id, approved_at=now))
         approved_count += 1
         if _ensure_call_task_for_offer(db, offer):
             tasks_created += 1
@@ -333,7 +339,7 @@ def approve_offer(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles(["marketer", "director"])),
 ):
-    offer = db.query(AiOffer).filter(AiOffer.offer_id == offer_id).first()
+    offer = db.query(AiOffer).filter(AiOffer.offer_id == offer_id).with_for_update().first()
     if not offer:
         raise HTTPException(status_code=404, detail="Оффер не найден")
 
@@ -344,8 +350,10 @@ def approve_offer(
             detail=f"Пациент защищён флагом DND до {dnd_until}. Одобрение запрещено.",
         )
 
-    offer.status = "Approved"
-    offer.approved_at = datetime.utcnow()
+    if offer.status != "Approved":
+        offer.status = "Approved"
+        offer.approved_at = datetime.utcnow()
+        db.add(OfferPublication(offer_id=offer.offer_id, approved_at=offer.approved_at))
     _ensure_call_task_for_offer(db, offer)
 
     db.commit()

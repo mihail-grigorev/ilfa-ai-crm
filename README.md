@@ -99,3 +99,8 @@ PySpark берёт согласованный снимок `v_all_visits`, ис�
 
 В локальном Docker Compose интерфейс Airflow доступен на http://127.0.0.1:18080.
 Для ручной проверки запуска DAG используйте `docker compose exec airflow airflow dags trigger ilfa_nightly_rfm_ltv`.
+
+При переходе оффера в `Approved` CRM ставит событие в очередь PostgreSQL
+в той же транзакции. Обработчик публикует его в `offers.approved` с ключом
+`offer_id`. Событие содержит `event_id`, `offer_id` и `approved_at`.
+Потребители могут использовать `event_id` для дедупликации при повторной доставке.

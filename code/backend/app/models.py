@@ -181,3 +181,11 @@ class VisitPublication(Base):
 
     job_id = Column(UUID(as_uuid=True), ForeignKey("ingest_jobs.job_id"), primary_key=True)
     published_at = Column(DateTime)
+
+class OfferPublication(Base):
+    __tablename__ = "offer_publications"
+
+    event_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    offer_id = Column(UUID(as_uuid=True), ForeignKey("ai_offers.offer_id", ondelete="CASCADE"), nullable=False)
+    approved_at = Column(DateTime, nullable=False)
+    published_at = Column(DateTime)

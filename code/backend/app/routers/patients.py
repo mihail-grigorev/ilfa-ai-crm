@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import settings
 from app.db.clickhouse import get_ch_client
 from app.db.postgres import get_db, lock_visit_writes
-from app.models import AiOffer, CallTask, PatientFlag, PatientProfile, User, VerificationCode
+from app.models import AiOffer, CallTask, OfferPublication, PatientFlag, PatientProfile, User, VerificationCode
 from app.schemas import (
     CallTaskOut,
     OfferOut,
@@ -566,6 +566,7 @@ def generate_offer_and_task_for_patient(
         updated_at=now,
     )
     db.add(task)
+    db.add(OfferPublication(offer_id=offer.offer_id, approved_at=now))
     db.commit()
     db.refresh(task)
 
