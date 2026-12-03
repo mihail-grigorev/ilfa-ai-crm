@@ -11,7 +11,7 @@ import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db.clickhouse import get_ch_client
-from app.db.postgres import SessionLocal
+from app.db.postgres import SessionLocal, lock_visit_writes
 from app.models import AiOffer, IngestJob, IngestLog, PatientFlag, PatientProfile
 from app.services.llm_service import analyze_visit_with_llm, get_llm_status
 from app.services.pii_guard import build_anonymized_prompt
@@ -294,6 +294,7 @@ def process_ingest_job(
 
         entries_with_hash = [(fname, fbytes, hashlib.sha256(fbytes).hexdigest()) for fname, fbytes in entries]
         all_hashes = [h for _, _, h in entries_with_hash]
+        lock_visit_writes(db)
         existing_hashes = set()
         for chunk in _chunked(all_hashes, 2000):
             existing_hashes.update(
@@ -783,8 +784,12 @@ def process_ingest_job(
         db.close()
 
 
-def run_batch_recalculate(db: Session) -> Dict[str, Any]:
-    """Merges rt_visits into batch_visits, refreshes ClickHouse RFM/dim tables relative to MAX(visit_date)."""
+def run_batch_recalculate(
+    db: Session,
+    aggregate: Optional[Callable] = None,
+) -> Dict[str, Any]:
+    """Merge visits and refresh RFM/LTV from a consistent snapshot."""
+    lock_visit_writes(db)
     ch = get_ch_client()
     now_dt = datetime.utcnow()
 
@@ -801,15 +806,18 @@ def run_batch_recalculate(db: Session) -> Dict[str, Any]:
         FROM {settings.CLICKHOUSE_DB}.v_all_visits
         """
     )
+    visits = visits_res.result_rows
     batch_rows = []
     patient_agg: Dict[str, Dict[str, Any]] = {}
     global_max_date: Optional[date] = None
 
-    for row in visits_res.result_rows:
+    for row in visits:
         vid, pid, vdate, author, comment, is_empty, total_sum = row
         total_f = float(total_sum or 0)
         batch_rows.append([vid, pid, vdate, author, comment, is_empty, round(total_f, 2), "batch", now_dt])
 
+        if aggregate is not None:
+            continue
         if global_max_date is None or vdate > global_max_date:
             global_max_date = vdate
 
@@ -827,6 +835,9 @@ def run_batch_recalculate(db: Session) -> Dict[str, Any]:
             agg["first_date"] = vdate
         if vdate > agg["last_date"]:
             agg["last_date"] = vdate
+
+    if aggregate is not None and visits:
+        global_max_date, patient_agg = aggregate(visits)
 
     if batch_rows:
         ch.insert(

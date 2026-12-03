@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
@@ -14,3 +14,8 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def lock_visit_writes(db):
+    """Serialize batch snapshots, ingestion writes and patient removal."""
+    db.execute(text("SELECT pg_advisory_xact_lock(43802001)"))

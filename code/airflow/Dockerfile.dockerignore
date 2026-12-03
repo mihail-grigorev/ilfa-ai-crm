@@ -1,0 +1,8 @@
+**
+!backend/
+!backend/app/
+!backend/app/**
+!backend/requirements.txt
+!airflow/
+!airflow/dags/
+!airflow/dags/**

@@ -118,6 +118,29 @@ services:
       timeout: 5s
       retries: 6
 
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    command: standalone
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *storage_credentials
+      AIRFLOW_HOME: /opt/airflow/state
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - airflow_data:/opt/airflow/state
+    depends_on:
+      backend:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
   frontend:
     build:
       context: ./frontend
@@ -135,3 +158,4 @@ volumes:
   clickhouse_data:
   minio_data:
   kafka_data:
+  airflow_data:

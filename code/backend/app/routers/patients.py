@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
 from app.db.clickhouse import get_ch_client
-from app.db.postgres import get_db
+from app.db.postgres import get_db, lock_visit_writes
 from app.models import AiOffer, CallTask, PatientFlag, PatientProfile, User, VerificationCode
 from app.schemas import (
     CallTaskOut,
@@ -297,6 +297,7 @@ def delete_patient(
 
     vcode.used = True
 
+    lock_visit_writes(db)
     # Synchronous deletion from ClickHouse DWH
     ch = get_ch_client()
     for table in ("rt_visits", "batch_visits", "fact_visit_items", "dim_patients", "mart_patient_rfm"):

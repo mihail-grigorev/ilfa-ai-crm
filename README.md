@@ -87,3 +87,15 @@ npm run electron:dev
 | Руководитель (`director`) | `director@ilfa.ru` | Полный доступ + Аналитика ROI и финансы (`.xlsx`) |
 
 Чек-лист реализации и проверок: [`code/CHECKLIST.md`](code/CHECKLIST.md).
+
+#### Ночной пересчёт RFM и LTV
+
+Airflow запускает DAG `ilfa_nightly_rfm_ltv` ежедневно в 02:00 по Москве.
+PySpark берёт согласованный снимок `v_all_visits`, использует временный Parquet в MinIO
+и обновляет пакетный слой ClickHouse и показатели профилей в PostgreSQL.
+Исходные выгрузки сохраняются в MinIO при импорте. Использование уже принятых визитов
+позволяет включить историю, загруженную до появления MinIO.
+Ручной пересчёт доступен через прежний API.
+
+В локальном Docker Compose интерфейс Airflow доступен на http://127.0.0.1:18080.
+Для ручной проверки запуска DAG используйте `docker compose exec airflow airflow dags trigger ilfa_nightly_rfm_ltv`.

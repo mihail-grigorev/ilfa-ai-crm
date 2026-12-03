@@ -13,7 +13,7 @@ def storage():
                  secret_key=os.environ["MINIO_ROOT_PASSWORD"], secure=False)
 
 
-def store_upload(job_id, payload):
+def ensure_bucket():
     client = storage()
     if not client.bucket_exists(BUCKET):
         try:
@@ -21,7 +21,11 @@ def store_upload(job_id, payload):
         except S3Error as exc:
             if exc.code != "BucketAlreadyOwnedByYou":
                 raise
-    client.put_object(BUCKET, str(job_id), io.BytesIO(payload), len(payload))
+    return client
+
+
+def store_upload(job_id, payload):
+    ensure_bucket().put_object(BUCKET, str(job_id), io.BytesIO(payload), len(payload))
 
 
 def read_upload(job_id):
