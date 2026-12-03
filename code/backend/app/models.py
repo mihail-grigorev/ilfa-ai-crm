@@ -175,3 +175,9 @@ class IngestJob(Base):
     uploaded_by_email = Column(String(255), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+class VisitPublication(Base):
+    __tablename__ = "visit_publications"
+
+    job_id = Column(UUID(as_uuid=True), ForeignKey("ingest_jobs.job_id"), primary_key=True)
+    published_at = Column(DateTime)

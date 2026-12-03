@@ -16,3 +16,6 @@ pydantic[email]==2.10.3
 pydantic-settings==2.6.1
 httpx==0.28.1
 aiosmtplib==3.0.2
+
+minio==7.2.15
+kafka-python==2.2.15

@@ -3,18 +3,20 @@ import json
 import logging
 import zipfile
 from typing import List
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 import xlwt
 
 from app.config import settings
 from app.db.postgres import get_db
-from app.models import IngestJob, IngestLog, User
+from app.models import IngestJob, IngestLog, User, VisitPublication
 from app.schemas import BatchRecalculateResponse, IngestJobOut, IngestLogOut
 from app.services.auth import require_roles
-from app.services.etl import detect_upload_kind, process_ingest_job, run_batch_recalculate
+from app.services.raw_storage import store_upload
+from app.services.etl import detect_upload_kind, run_batch_recalculate
 
 logger = logging.getLogger("ilfa.ingest")
 router = APIRouter(prefix="/ingest", tags=["Ingestion"])
@@ -48,7 +50,6 @@ def _job_to_out(job: IngestJob) -> IngestJobOut:
 
 async def _enqueue_upload(
     file: UploadFile,
-    background_tasks: BackgroundTasks,
     db: Session,
     current_user: User,
 ) -> IngestJobOut:
@@ -83,43 +84,31 @@ async def _enqueue_upload(
         )
 
     job = IngestJob(
+        job_id=uuid4(),
         filename=filename[:255],
         status="queued",
         steps=json.dumps([f"Задача создана для {filename} ({len(raw_bytes) // 1024} KB)"], ensure_ascii=False),
         uploaded_by_email=current_user.email,
     )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-
-    background_tasks.add_task(
-        process_ingest_job,
-        job.job_id,
-        filename,
-        raw_bytes,
-        current_user.email,
-    )
-    return _job_to_out(job)
+    return await run_in_threadpool(persist_upload, db, job, raw_bytes)
 
 
 @router.post("", response_model=IngestJobOut, status_code=status.HTTP_202_ACCEPTED)
 async def ingest_direct(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "director"])),
 ):
-    return await _enqueue_upload(file, background_tasks, db, current_user)
+    return await _enqueue_upload(file, db, current_user)
 
 
 @router.post("/upload", response_model=IngestJobOut, status_code=status.HTTP_202_ACCEPTED)
 async def upload_file(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "director"])),
 ):
-    return await _enqueue_upload(file, background_tasks, db, current_user)
+    return await _enqueue_upload(file, db, current_user)
 
 
 @router.get("/status/{job_id}", response_model=IngestJobOut)
@@ -206,7 +195,6 @@ def _build_demo_xls(
 
 @router.post("/demo", response_model=IngestJobOut, status_code=status.HTTP_202_ACCEPTED)
 def ingest_demo_pack(
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "director"])),
 ):
@@ -226,20 +214,20 @@ def ingest_demo_pack(
     filename = "ilfa_demo_pack.zip"
 
     job = IngestJob(
+        job_id=uuid4(),
         filename=filename,
         status="queued",
         steps=json.dumps([f"Демо-пакет из {len(demo_visits)} визитов поставлен в очередь"], ensure_ascii=False),
         uploaded_by_email=current_user.email,
     )
+    return persist_upload(db, job, raw_bytes)
+
+
+def persist_upload(db, job, raw_bytes):
+    store_upload(job.job_id, raw_bytes)
     db.add(job)
+    db.flush()
+    db.add(VisitPublication(job_id=job.job_id))
     db.commit()
     db.refresh(job)
-
-    background_tasks.add_task(
-        process_ingest_job,
-        job.job_id,
-        filename,
-        raw_bytes,
-        current_user.email,
-    )
     return _job_to_out(job)
