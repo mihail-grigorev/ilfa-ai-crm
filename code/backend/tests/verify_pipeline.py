@@ -234,3 +234,36 @@ assert len(offers) == 1
 ap = offers[0]["anonymized_prompt"]
 assert "Иванов" not in ap and "Пётр" not in ap and ivanov["patient_id"] in ap, ap
 print("5. PII Guard 152-FZ verified in saved Draft offer OK")
+
+# Repeat the identical archive before approving any offer.
+with urllib.request.urlopen(req_up, timeout=15) as response:
+    assert response.status == 202
+    replay_id = json.load(response)["job_id"]
+for _ in range(60):
+    _, replay = api(f"/ingest/status/{replay_id}", token=tok)
+    if replay["status"] in ("completed", "failed"):
+        break
+    time.sleep(0.5)
+assert replay["status"] == "completed" and replay["files_duplicate"] == 3, replay
+assert replay["visits_saved"] == 0, replay
+_, drafts = api("/offers?status=Draft", token=tok)
+assert [o["offer_id"] for o in drafts] == [offers[0]["offer_id"]]
+print("6. Identical archive skipped without new visits or offers OK")
+
+offer_id = drafts[0]["offer_id"]
+for _ in range(2):
+    _, approved = api(f"/offers/{offer_id}/approve", "POST", token=tok)
+    assert approved["status"] == "Approved"
+_, tasks = api("/call-center/tasks", token=tok)
+assert len([t for t in tasks if t["offer_id"] == offer_id]) == 1
+print("7. Repeated approval produces exactly one linked call task OK")
+
+for path in ("/offers/export", "/call-center/export", "/analytics/export"):
+    request = urllib.request.Request(BASE + path, headers={"Authorization": f"Bearer {tok}"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        workbook = openpyxl.load_workbook(io.BytesIO(response.read()), read_only=True)
+    try:
+        assert workbook.active.max_row >= 2, path
+    finally:
+        workbook.close()
+print("8. Offer, call list and financial exports open as Excel workbooks OK")
