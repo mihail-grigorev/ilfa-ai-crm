@@ -32,6 +32,18 @@ class User(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
+class PendingRegistration(Base):
+    __tablename__ = "pending_registrations"
+
+    email = Column(String(255), primary_key=True)
+    full_name = Column(String(255), nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(32), nullable=False)
+    code_hash = Column(String(128), nullable=False)
+    code_sent_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+
 class VerificationCode(Base):
     __tablename__ = "verification_codes"
 
