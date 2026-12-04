@@ -9,7 +9,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
-from app.db.clickhouse import get_ch_client
+from app.db.clickhouse import get_ch_client, get_visit_services
 from app.db.postgres import get_db
 from app.models import AiOffer, CallTask, ExportLog, OfferPublication, PatientFlag, PatientProfile, User
 from app.schemas import (
@@ -232,7 +232,7 @@ def generate_offers_for_segment(
             ai_res,
             first_name=p.first_name,
             visit_date=p.last_visit_date,
-            categories=categories,
+            services=get_visit_services(ch, p.patient_id, p.last_visit_date),
         )
         trigger_reason = ai_res.get("trigger_reason") or f"Сегмент: {p.rfm_segment}"
         ai_rationale = ai_res.get("ai_rationale") or ai_res.get("inferred_context") or trigger_reason

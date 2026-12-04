@@ -1,3 +1,5 @@
+from datetime import date
+
 import clickhouse_connect
 
 from app.config import settings
@@ -11,6 +13,26 @@ def get_ch_client():
         password=settings.CLICKHOUSE_PASSWORD,
         database=settings.CLICKHOUSE_DB,
     )
+
+
+def get_visit_services(
+    client, patient_id: str, visit_date: date | None, visit_id: int | None = None
+) -> list[tuple[str, str]]:
+    if visit_date is None:
+        return []
+    return client.query(
+        f"""
+        SELECT DISTINCT service_name, service_category
+        FROM {settings.CLICKHOUSE_DB}.fact_visit_items
+        WHERE patient_id = %(pid)s AND visit_date = %(visit_date)s
+          AND visit_id = (
+              SELECT max(visit_id) FROM {settings.CLICKHOUSE_DB}.fact_visit_items
+              WHERE patient_id = %(pid)s AND visit_date = %(visit_date)s
+                AND (%(vid)s = 0 OR visit_id = %(vid)s)
+          )
+        """,
+        parameters={"pid": patient_id, "visit_date": visit_date, "vid": visit_id or 0},
+    ).result_rows
 
 
 def ensure_clickhouse_schema():

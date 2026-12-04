@@ -6,7 +6,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
-from app.db.clickhouse import get_ch_client
+from app.db.clickhouse import get_ch_client, get_visit_services
 from app.db.postgres import get_db, lock_visit_writes
 from app.models import AiOffer, CallTask, OfferPublication, PatientFlag, PatientProfile, User, VerificationCode
 from app.schemas import (
@@ -558,11 +558,12 @@ def generate_offer_and_task_for_patient(
         "Здравствуйте! С заботой напоминаем о плановом профилактическом осмотре в клинике «Ильфа». "
         "Будем рады подобрать удобное время для визита."
     )
+    visit_date = visits_res.result_rows[0][1] if visits_res.result_rows else profile.last_visit_date
     call_script = build_call_script(
         ai_res,
         first_name=profile.first_name,
-        visit_date=visits_res.result_rows[0][1] if visits_res.result_rows else profile.last_visit_date,
-        categories=categories,
+        visit_date=visit_date,
+        services=get_visit_services(ch, patient_id, visit_date, latest_vid),
     )
     trigger_reason = ai_res.get("trigger_reason") or "Персональная рекомендация AI"
     ai_rationale = ai_res.get("ai_rationale") or ai_res.get("inferred_context") or trigger_reason

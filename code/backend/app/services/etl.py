@@ -760,7 +760,7 @@ def process_ingest_job(
                                 ai_res,
                                 first_name=v.first_name,
                                 visit_date=v.visit_date,
-                                categories=(item.category for item in v.items),
+                                services=((item.service_name, item.category) for item in v.items),
                             ),
                             channel="call_center" if ai_res.get("recommended_action") == "call" else "whatsapp_xlsx",
                             recommended_action=ai_res.get("recommended_action") or ("call" if (float(rec["ltv_total"]) >= 150000 or unfinished) else "message"),
