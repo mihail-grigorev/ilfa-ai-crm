@@ -18,6 +18,21 @@ async def lifespan(_: FastAPI):
         try:
             Base.metadata.create_all(bind=engine)
             with engine.begin() as conn:
+                conn.execute(text("""
+                    DO $$
+                    BEGIN
+                        IF EXISTS (
+                            SELECT 1 FROM pg_constraint
+                            WHERE conrelid = 'users'::regclass
+                              AND conname = 'users_role_check'
+                              AND pg_get_constraintdef(oid) NOT LIKE '%marketer%'
+                        ) THEN
+                            ALTER TABLE users DROP CONSTRAINT users_role_check;
+                            ALTER TABLE users ADD CONSTRAINT users_role_check
+                                CHECK (role IN ('admin', 'marketer', 'operator', 'director'));
+                        END IF;
+                    END $$;
+                """))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT TRUE;"))
                 conn.execute(text("ALTER TABLE patients_profile ALTER COLUMN phone DROP NOT NULL;"))
                 conn.execute(text("ALTER TABLE ai_offers ADD COLUMN IF NOT EXISTS recommended_action VARCHAR(32) NOT NULL DEFAULT 'call';"))
