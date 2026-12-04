@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { apiRequest } from '../api';
 import { IngestJob, IngestLog, NavTab, RoleType } from '../types';
 import type { ElectronWatcherEvent } from '../vite-env';
+import { formatJobStatus } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -180,10 +181,10 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
+          <h2 className="page-title text-[var(--text-primary)]">
             Загрузка выгрузок МИС (Ingestion)
           </h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+          <p className="text-[15px] text-[var(--text-secondary)] mt-2">
             Поддержка .xls, .xlsx, .zip и .rar до 150 MB • ClickHouse + PII Guard 152-ФЗ
           </p>
         </div>
@@ -192,10 +193,10 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
             type="button"
             onClick={() => void handleDemoUpload()}
             disabled={demoLoading}
-            className="gemini-gradient border-0 text-white font-medium text-xs gap-2 h-9"
+            className="brand-fill border-0 font-medium text-xs gap-2 h-9"
           >
             <FileSpreadsheet size={16} strokeWidth={1.75} />
-            <span>{demoLoading ? 'Загрузка...' : 'Загрузить демо-пакет'}</span>
+            <span>{demoLoading ? 'Загрузка…' : 'Загрузить демо-пакет'}</span>
           </Button>
           <Button
             type="button"
@@ -215,10 +216,10 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
       </div>
 
       {window.electronAPI && watchFolder && (
-        <div className="bg-[var(--bg-surface)] border border-[#4285F4]/30 rounded-2xl p-4 space-y-3">
+        <div className="bg-[var(--bg-surface)] border border-brand/30 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#4285F4]/10 border border-[#4285F4]/30 flex items-center justify-center text-[var(--icon-accent)]">
+              <div className="w-8 h-8 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-[var(--icon-accent)]">
                 <Monitor size={16} strokeWidth={1.75} />
               </div>
               <div>
@@ -240,14 +241,14 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
             </Button>
           </div>
           {watcherEvents.length > 0 && (
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3 space-y-1.5 max-h-36 overflow-y-auto">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3 space-y-1.5 max-h-36 overflow-y-auto">
               {watcherEvents.map((ev) => (
                 <div key={ev.id} className="flex items-center justify-between gap-3 text-xs">
                   <span className="font-mono text-[var(--text-primary)] truncate">{ev.filename}</span>
                   <span
                     className={
                       ev.status === 'error'
-                        ? 'text-[#F43F5E]'
+                        ? 'text-danger'
                         : ev.status === 'processed'
                         ? 'text-[var(--icon-accent)]'
                         : 'text-[var(--text-secondary)]'
@@ -263,14 +264,14 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
       )}
 
       {error && (
-        <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#F43F5E]/10 border border-[#F43F5E]/30 text-sm text-[#F43F5E]">
+        <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-sm text-danger">
           <AlertTriangle size={16} strokeWidth={1.75} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {batchMessage && (
-        <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#4285F4]/10 border border-[#4285F4]/30 text-sm text-[var(--icon-accent)]">
+        <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-brand/10 border border-brand/30 text-sm text-[var(--icon-accent)]">
           <Database size={16} strokeWidth={1.75} className="shrink-0" />
           <span>{batchMessage}</span>
         </div>
@@ -290,10 +291,17 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
           }
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition-all ${
-          dragging
-            ? 'border-[#4285F4] bg-[#4285F4]/10'
-            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)]'
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label="Выбрать файлы выгрузки для загрузки"
+        className={`negative cursor-pointer rounded-2xl border-2 border-dashed px-10 py-14 text-center transition-[border-color,box-shadow] ${
+          dragging ? '!border-[rgb(var(--c-brand))] shadow-[0_0_0_6px_rgb(var(--c-brand)/0.18)]' : 'hover:!border-[var(--border-hover)]'
         }`}
       >
         <input
@@ -309,12 +317,12 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
             e.target.value = '';
           }}
         />
-        <div className="w-12 h-12 rounded-2xl bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-center mx-auto mb-3 text-[var(--icon-accent)]">
-          <UploadCloud size={22} strokeWidth={1.75} />
+        <div className="w-14 h-14 rounded-full border border-[var(--border-hover)] flex items-center justify-center mx-auto mb-5 text-[var(--icon-accent)]">
+          <UploadCloud size={24} strokeWidth={1.5} aria-hidden="true" />
         </div>
-        <div className="text-sm font-medium text-[var(--text-primary)]">
+        <div className="font-display text-lg font-medium tracking-tight text-[var(--text-primary)]">
           {uploading
-            ? 'Отправка файлов на сервер...'
+            ? 'Отправка файлов на сервер…'
             : 'Перетащите .xls, .xlsx, .zip или .rar архив сюда (до 150 MB)'}
         </div>
         <div className="text-xs text-[var(--text-secondary)] mt-1">
@@ -323,20 +331,20 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
       </div>
 
       {activeJob && (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 space-y-4">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               {isJobRunning ? (
                 <Loader2 size={18} strokeWidth={1.75} className="text-[var(--icon-accent)] animate-spin" />
               ) : activeJob.status === 'failed' ? (
-                <AlertTriangle size={18} strokeWidth={1.75} className="text-[#F43F5E]" />
+                <AlertTriangle size={18} strokeWidth={1.75} className="text-danger" />
               ) : (
                 <CheckCircle2 size={18} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
               )}
               <div>
                 <div className="text-sm font-medium text-[var(--text-primary)]">{activeJob.filename}</div>
                 <div className="text-xs text-[var(--text-secondary)] font-mono">
-                  job_id: {activeJob.job_id} • статус: {activeJob.status}
+                  Статус: {formatJobStatus(activeJob.status)}
                 </div>
               </div>
             </div>
@@ -348,41 +356,41 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
             className="h-2 bg-[var(--bg-app)] border border-[var(--border-subtle)]"
           />
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3">
+          <div className="ledger ledger-sm grid grid-cols-2 sm:grid-cols-5 text-xs">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3">
               <div className="text-[var(--text-secondary)]">Распаковано</div>
               <div className="text-[var(--text-primary)] font-semibold mt-0.5 tabular-nums">
                 {activeJob.files_unpacked} / {activeJob.files_total || activeJob.files_unpacked}
               </div>
             </div>
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3">
               <div className="text-[var(--text-secondary)]">Распарсено</div>
               <div className="text-[var(--text-primary)] font-semibold mt-0.5 tabular-nums">
                 {activeJob.files_parsed} (дубл: {activeJob.files_duplicate})
               </div>
             </div>
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3">
               <div className="text-[var(--text-secondary)]">Визитов в БД</div>
               <div className="text-[var(--text-primary)] font-semibold mt-0.5 tabular-nums">
                 {activeJob.visits_saved}
               </div>
             </div>
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3">
               <div className="text-[var(--text-secondary)]">AI-анализ</div>
               <div className="text-[var(--icon-accent)] font-semibold mt-0.5 tabular-nums">
                 {activeJob.ai_completed} / {activeJob.ai_total}
               </div>
             </div>
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3">
               <div className="text-[var(--text-secondary)]">Офферы / DND</div>
               <div className="text-[var(--text-primary)] font-semibold mt-0.5 tabular-nums">
-                {activeJob.created_offers} / <span className="text-[#F43F5E]">{activeJob.dnd_blocked}</span>
+                {activeJob.created_offers} / <span className="text-danger">{activeJob.dnd_blocked}</span>
               </div>
             </div>
           </div>
 
           {activeJob.status === 'completed' && onNavigate && (
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#4285F4]/10 border border-[#4285F4]/30 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-brand/10 border border-brand/30 rounded-lg px-4 py-3">
               <div className="text-xs text-[var(--icon-accent)]">
                 Загрузка завершена! Данные готовы в DWH, профилях 360° и очереди AI-офферов.
               </div>
@@ -391,7 +399,7 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
                   type="button"
                   size="sm"
                   onClick={() => onNavigate('patients')}
-                  className="gemini-gradient border-0 text-white font-medium text-xs h-8"
+                  className="brand-fill border-0 font-medium text-xs h-8"
                 >
                   Открыть базу 360°
                 </Button>
@@ -422,17 +430,17 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
           )}
 
           {activeJob.error_message && (
-            <div className="text-xs text-[#F43F5E] bg-[#F43F5E]/10 border border-[#F43F5E]/30 rounded-xl p-3">
+            <div className="text-xs text-danger bg-danger/10 border border-danger/30 rounded-lg p-3">
               {activeJob.error_message}
             </div>
           )}
 
           <div className="space-y-2">
-            <div className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
+            <div className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
               <ShieldCheck size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
               <span>Живой лог фоновой обработки</span>
             </div>
-            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3.5 space-y-1.5 font-mono text-xs max-h-60 overflow-y-auto">
+            <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3.5 space-y-1.5 font-mono text-xs max-h-60 overflow-y-auto">
               {activeJob.steps.map((step, i) => (
                 <div key={i} className="text-[var(--text-secondary)]">
                   {step}
@@ -443,7 +451,7 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
         </div>
       )}
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileSpreadsheet size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
@@ -456,10 +464,10 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
         <Table>
           <TableHeader className="sticky top-0 bg-[var(--bg-surface)] z-10">
             <TableRow className="border-[var(--border-subtle)] bg-[var(--bg-app)]/50 hover:bg-[var(--bg-app)]/50">
-              <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Файл</TableHead>
-              <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">SHA-256 / Автор</TableHead>
-              <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] text-right">Строк</TableHead>
-              <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] text-right">Статус</TableHead>
+              <TableHead className="text-[11px] text-[var(--text-secondary)]">Файл</TableHead>
+              <TableHead className="text-[11px] text-[var(--text-secondary)]">SHA-256 / Автор</TableHead>
+              <TableHead className="text-[11px] text-[var(--text-secondary)] text-right">Строк</TableHead>
+              <TableHead className="text-[11px] text-[var(--text-secondary)] text-right">Статус</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -473,8 +481,9 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
               logs.map((log) => (
                 <TableRow key={log.ingest_id} className="border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)]/60">
                   <TableCell className="font-medium text-[var(--text-primary)]">{log.filename}</TableCell>
-                  <TableCell className="text-xs text-[var(--text-secondary)] font-mono">
-                    {log.sha256.slice(0, 16)}... • {log.uploaded_by_email}
+                  <TableCell className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    <span translate="no">{log.sha256.slice(0, 12)}…</span>
+                    {log.uploaded_by_email ? <span className="block font-sans">{log.uploaded_by_email}</span> : null}
                   </TableCell>
                   <TableCell className="text-right text-xs text-[var(--text-primary)] tabular-nums">
                     {log.rows_processed.toLocaleString('ru-RU')}
@@ -482,9 +491,13 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
                   <TableCell className="text-right">
                     <Badge
                       variant="outline"
-                      className="text-[11px] bg-[#4285F4]/10 text-[var(--icon-accent)] border-[#4285F4]/25"
+                      className={`text-[11px] ${
+                        log.status.toLowerCase() === 'processed'
+                          ? 'bg-ok/10 text-ok border-ok/25'
+                          : 'bg-[var(--bg-app)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                      }`}
                     >
-                      {log.status}
+                      {formatJobStatus(log.status.toLowerCase())}
                     </Badge>
                   </TableCell>
                 </TableRow>

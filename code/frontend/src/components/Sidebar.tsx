@@ -5,7 +5,6 @@ import {
   FileUp,
   LogOut,
   PhoneCall,
-  Settings,
   Trash2,
   UserCog,
   Users,
@@ -14,7 +13,7 @@ import {
 import { toast } from 'sonner';
 import { apiRequest } from '../api';
 import { CallTask, NavTab, OffersSummary, ROLE_LABELS, RoleType, User } from '../types';
-import { Badge } from '@/components/ui/badge';
+import { BrandLockup } from './BrandMark';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -36,14 +35,15 @@ interface SidebarProps {
   refreshTrigger?: number;
 }
 
-const MENU_ITEMS: {
+// Доступ к разделам совпадает с правами API (require_roles на бэкенде)
+export const MENU_ITEMS: {
   id: NavTab;
   label: string;
   icon: LucideIcon;
   roles: RoleType[];
 }[] = [
-  { id: 'analytics', label: 'Аналитика ROI', icon: BarChart3, roles: ['director'] },
-  { id: 'ingestion', label: 'Загрузка .xls / .zip', icon: FileUp, roles: ['admin', 'director'] },
+  { id: 'analytics', label: 'Аналитика и ROI', icon: BarChart3, roles: ['director'] },
+  { id: 'ingestion', label: 'Загрузка выгрузок', icon: FileUp, roles: ['admin', 'director'] },
   { id: 'patients', label: 'Пациенты 360°', icon: Users, roles: ['admin', 'operator', 'director'] },
   { id: 'offers', label: 'Модерация офферов', icon: CheckSquare, roles: ['director'] },
   { id: 'call_center', label: 'Заявки оператора', icon: PhoneCall, roles: ['operator', 'director'] },
@@ -80,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const summary = await apiRequest<OffersSummary>('/offers/summary');
           setDraftOffersCount(summary.draft ?? 0);
         } catch {
-          // ignore
+          // счётчик не критичен
         }
       }
 
@@ -91,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
           setNewTasksCount(newTasks.length);
         } catch {
-          // ignore
+          // счётчик не критичен
         }
       }
     };
@@ -128,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const handleDeleteOwnAccount = async () => {
-    if (!window.confirm('Вы уверены, что хотите удалить свой аккаунт? Это действие необратимо.')) {
+    if (!window.confirm('Удалить ваш аккаунт? Это действие необратимо.')) {
       return;
     }
     setSaving(true);
@@ -144,31 +144,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
 
+  const initials = user.full_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+
   return (
     <>
-      <aside className="w-64 shrink-0 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col h-screen sticky top-0 select-none overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="ilfa-cross-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#2563EB" />
-                  <stop offset="52%" stopColor="#FF2474" />
-                  <stop offset="100%" stopColor="#FFC145" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M9 3.5C9 2.67 9.67 2 10.5 2H13.5C14.33 2 15 2.67 15 3.5V9H20.5C21.33 9 22 9.67 22 10.5V13.5C22 14.33 21.33 15 20.5 15H15V20.5C15 21.33 14.33 22 13.5 22H10.5C9.67 22 9 21.33 9 20.5V15H3.5C2.67 15 2 14.33 2 13.5V10.5C2 9.67 2.67 9 3.5 9H9V3.5Z"
-                fill="url(#ilfa-cross-grad)"
-              />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base font-bold gemini-text tracking-tight">IlfaSystem</div>
-          </div>
+      <aside className="glass w-[15.5rem] shrink-0 flex flex-col h-full select-none overflow-hidden rounded-[1.6rem] text-[var(--text-primary)]">
+        <div className="px-5 h-16 flex items-center gap-3 shrink-0 border-b border-[var(--border-subtle)]">
+          <BrandLockup size={34} />
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="Разделы" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {visibleItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -184,76 +174,66 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors border ${
+                aria-current={active ? 'page' : undefined}
+                className={`w-full flex items-center justify-between gap-2 px-3 h-10 rounded-full text-[13.5px] transition-colors ${
                   active
-                    ? 'bg-[#4285F4]/15 text-[var(--icon-accent)] border-[#4285F4]/30'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border-transparent'
+                    ? 'ink-fill font-medium'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon size={16} strokeWidth={1.75} className="shrink-0" />
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon size={17} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {badgeCount > 0 && (
-                  <Badge
-                    variant="outline"
-                    className={`tabular-nums px-1.5 py-0 text-[10px] h-5 border ${
-                      active
-                        ? 'bg-[#4285F4]/20 text-[var(--icon-accent)] border-[#4285F4]/40'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]'
-                    }`}
+                  <span
+                    className="min-w-5 h-5 px-1.5 rounded-full ai-fill text-[11px] font-semibold tabular-nums inline-flex items-center justify-center"
+                    aria-label={`${badgeCount} новых`}
                   >
                     {badgeCount}
-                  </Badge>
+                  </span>
                 )}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 shrink-0 bg-[var(--bg-surface)]">
-          <button
-            type="button"
-            onClick={() => setProfileOpen(true)}
-            title="Настройки профиля"
-            className="w-full text-left bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-hover)] rounded-xl p-3 space-y-1.5 transition-colors group"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[var(--text-primary)] truncate">{user.full_name}</span>
-              <Settings
-                size={15}
-                strokeWidth={1.75}
-                className="text-[var(--text-secondary)] group-hover:text-[var(--icon-accent)] shrink-0 transition-colors"
-              />
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] truncate">{user.email}</div>
-            <Badge
-              variant="outline"
-              className="text-[10px] font-medium px-2 py-0.5 bg-[#4285F4]/10 text-[var(--icon-accent)] border-[#4285F4]/25"
+        <div className="p-3 shrink-0 border-t border-[var(--border-subtle)]">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              aria-label="Настройки профиля"
+              className="flex-1 min-w-0 flex items-center gap-3 rounded-xl p-2 text-left hover:bg-[var(--bg-elevated)] transition-colors"
             >
-              {ROLE_LABELS[user.role]}
-            </Badge>
-          </button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onLogout}
-            className="w-full bg-[var(--bg-app)] hover:bg-[var(--bg-elevated)] border-[var(--border-subtle)] hover:border-[var(--border-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] h-9 text-xs gap-2"
-          >
-            <LogOut size={16} strokeWidth={1.75} />
-            <span>Выйти</span>
-          </Button>
+              <span className="negative w-9 h-9 shrink-0 rounded-full text-[11px] font-display font-medium inline-flex items-center justify-center">
+                {initials || '?'}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-medium truncate">{user.full_name}</span>
+                <span className="block text-[11px] leading-tight text-[var(--text-secondary)]">{ROLE_LABELS[user.role]}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              aria-label="Выйти из системы"
+              title="Выйти"
+              className="w-9 h-9 shrink-0 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
+            >
+              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Own Profile Edit/Delete Dialog */}
+      {/* Профиль: изменение данных и удаление аккаунта */}
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Профиль аккаунта</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
-              Изменение данных профиля, пароля или удаление аккаунта
+              Вы вошли как {user.email}, роль: {ROLE_LABELS[user.role].toLowerCase()}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveProfile} className="space-y-4">
@@ -263,6 +243,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </Label>
               <Input
                 id="prof-name"
+                name="name"
+                autoComplete="name"
                 type="text"
                 required
                 minLength={2}
@@ -278,6 +260,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </Label>
               <Input
                 id="prof-email"
+                name="email"
+                autoComplete="email"
+                spellCheck={false}
                 type="email"
                 required
                 value={email}
@@ -292,24 +277,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </Label>
               <Input
                 id="prof-pass"
+                name="new-password"
+                autoComplete="new-password"
                 type="password"
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
+                placeholder="Минимум 6 символов…"
                 className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]"
               />
             </div>
 
-            <DialogFooter className="pt-2 flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+            <DialogFooter className="pt-2 flex flex-wrap items-center justify-between gap-2 sm:justify-between sm:space-x-0">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 disabled={saving}
                 onClick={() => void handleDeleteOwnAccount()}
-                className="bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 border-[#F43F5E]/30 text-[#F43F5E] hover:text-[#F43F5E] text-xs gap-1.5"
+                className="text-danger hover:text-danger hover:bg-danger/10 text-xs gap-1.5"
               >
-                <Trash2 size={14} strokeWidth={1.75} />
+                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>Удалить аккаунт</span>
               </Button>
               <div className="flex items-center gap-2">
@@ -317,16 +304,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   variant="outline"
                   onClick={() => setProfileOpen(false)}
-                  className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                  className="bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
                 >
                   Отмена
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="gemini-gradient border-0 text-white font-medium"
-                >
-                  {saving ? 'Сохранение...' : 'Сохранить'}
+                <Button type="submit" disabled={saving} className="brand-fill border-0 font-medium">
+                  {saving ? 'Сохранение…' : 'Сохранить профиль'}
                 </Button>
               </div>
             </DialogFooter>

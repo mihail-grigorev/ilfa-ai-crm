@@ -1,4 +1,4 @@
-﻿export type RoleType = 'admin' | 'marketer' | 'operator' | 'director';
+﻿export type RoleType = 'admin' | 'operator' | 'director';
 
 export type NavTab =
   | 'ingestion'
@@ -225,7 +225,6 @@ export interface AnalyticsOverview {
 
 export const ROLE_LABELS: Record<RoleType, string> = {
   admin: 'Администратор',
-  marketer: 'Маркетолог',
   operator: 'Оператор колл-центра',
   director: 'Руководитель',
 };

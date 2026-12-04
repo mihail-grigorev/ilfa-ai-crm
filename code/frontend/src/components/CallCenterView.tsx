@@ -45,15 +45,15 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const STATUS_BADGE: Record<CallTask['status'], string> = {
-  Новый: 'bg-[#3B82F6]/15 text-[#3B82F6] border-[#3B82F6]/30',
-  'В работе': 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30',
-  'Не дозвон': 'bg-[#F43F5E]/15 text-[#F43F5E] border-[#F43F5E]/30',
-  'Записан в МИС': 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30',
+  Новый: 'bg-info/15 text-info border-info/30',
+  'В работе': 'bg-warn/15 text-warn border-warn/30',
+  'Не дозвон': 'bg-danger/15 text-danger border-danger/30',
+  'Записан в МИС': 'bg-ok/15 text-ok border-ok/30',
 };
 
 const PRIORITY_BADGE: Record<CallTask['priority'], { label: string; cls: string }> = {
-  high: { label: 'Высокий', cls: 'bg-[#F43F5E]/15 text-[#F43F5E] border-[#F43F5E]/30' },
-  medium: { label: 'Средний', cls: 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30' },
+  high: { label: 'Высокий', cls: 'bg-danger/15 text-danger border-danger/30' },
+  medium: { label: 'Средний', cls: 'bg-warn/15 text-warn border-warn/30' },
   normal: { label: 'Обычный', cls: 'bg-[var(--border-subtle)]/60 text-[var(--text-secondary)] border-[var(--border-subtle)]' },
 };
 
@@ -168,8 +168,10 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
       toast.success(toastMsg);
       await loadData();
       onDataChanged?.();
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ошибка обновления заявки');
+      return false;
     } finally {
       setSavingId(null);
     }
@@ -184,13 +186,14 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
   const confirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookingTask) return;
-    const rev = Number(bookingAmount) || bookingTask.expected_revenue || 0;
-    await updateTask(
+    const parsed = Number(bookingAmount);
+    const rev = Number.isFinite(parsed) && bookingAmount.trim() !== '' ? parsed : bookingTask.expected_revenue || 0;
+    const ok = await updateTask(
       bookingTask.task_id,
       { status: 'Записан в МИС', notes: bookingNote, expected_revenue: rev },
       `Пациент записан в МИС (${rev.toLocaleString('ru-RU')} ₽)`
     );
-    setBookingTask(null);
+    if (ok) setBookingTask(null);
   };
 
   const handleCopy = async (key: string, text: string) => {
@@ -220,10 +223,10 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
+          <h2 className="page-title text-[var(--text-primary)]">
             Заявки оператора: Колл-центр
           </h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+          <p className="text-[15px] text-[var(--text-secondary)] mt-2">
             {readOnly
               ? 'Режим просмотра: контроль очереди и статусов'
               : 'Активная очередь обзвона и отдельная история записей в МИС'}
@@ -235,14 +238,14 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
             <TabsList className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] h-9 p-1">
               <TabsTrigger
                 value="active"
-                className="text-xs gap-1.5 data-[state=active]:gemini-gradient data-[state=active]:text-white data-[state=active]:font-medium"
+                className="text-xs gap-1.5 data-[state=active]:font-medium"
               >
                 <ListTodo size={14} strokeWidth={1.75} />
                 <span>Активные ({Math.max(0, (summary?.total ?? 0) - (summary?.booked ?? 0))})</span>
               </TabsTrigger>
               <TabsTrigger
                 value="history"
-                className="text-xs gap-1.5 data-[state=active]:gemini-gradient data-[state=active]:text-white data-[state=active]:font-medium"
+                className="text-xs gap-1.5 data-[state=active]:font-medium"
               >
                 <History size={14} strokeWidth={1.75} />
                 <span>История заявок ({summary?.booked ?? 0})</span>
@@ -258,14 +261,14 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
             className="bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border-[var(--border-subtle)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-xs gap-2 h-9"
           >
             <Download size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
-            <span>{exporting ? 'Выгрузка...' : 'Лист обзвона (.xlsx)'}</span>
+            <span>{exporting ? 'Выгрузка…' : 'Лист обзвона (.xlsx)'}</span>
           </Button>
         </div>
       </div>
 
       {/* Booking Amount Dialog */}
       <Dialog open={Boolean(bookingTask)} onOpenChange={(open) => !open && setBookingTask(null)}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Подтверждение записи в МИС</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
@@ -313,7 +316,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
               <Button
                 type="submit"
                 disabled={savingId === bookingTask?.task_id}
-                className="gemini-gradient border-0 text-white font-medium"
+                className="brand-fill border-0 font-medium"
               >
                 Подтвердить запись
               </Button>
@@ -323,12 +326,12 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
       </Dialog>
 
       {/* Compact KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="ledger grid grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => setActionFilter(actionFilter === 'call' ? 'ALL' : 'call')}
-          className={`text-left bg-[var(--bg-surface)] border rounded-xl px-4 py-3 transition-colors ${
-            actionFilter === 'call' ? 'border-[#4285F4]' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
+          className={`text-left bg-[var(--bg-surface)] border rounded-lg px-4 py-3 transition-colors ${
+            actionFilter === 'call' ? 'border-brand' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
@@ -343,25 +346,25 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
         <button
           type="button"
           onClick={() => setActionFilter(actionFilter === 'message' ? 'ALL' : 'message')}
-          className={`text-left bg-[var(--bg-surface)] border rounded-xl px-4 py-3 transition-colors ${
-            actionFilter === 'message' ? 'border-[#3B82F6]' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
+          className={`text-left bg-[var(--bg-surface)] border rounded-lg px-4 py-3 transition-colors ${
+            actionFilter === 'message' ? 'border-info' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Лучше написать</span>
-            <MessageSquare size={15} strokeWidth={1.75} className="text-[#3B82F6]" />
+            <MessageSquare size={15} strokeWidth={1.75} className="text-info" />
           </div>
           <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
             {summary?.to_message ?? 0}
           </div>
         </button>
 
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-3">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Высокий приоритет</span>
-            <Flame size={15} strokeWidth={1.75} className="text-[#F43F5E]" />
+            <Flame size={15} strokeWidth={1.75} className="text-danger" />
           </div>
-          <div className="text-xl font-semibold text-[#F43F5E] mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-danger mt-1 tabular-nums">
             {summary?.high_priority ?? 0}
           </div>
         </div>
@@ -369,15 +372,15 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
         <button
           type="button"
           onClick={() => setSection('history')}
-          className={`text-left bg-[var(--bg-surface)] border rounded-xl px-4 py-3 transition-colors ${
-            section === 'history' ? 'border-[#10B981]' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
+          className={`text-left bg-[var(--bg-surface)] border rounded-lg px-4 py-3 transition-colors ${
+            section === 'history' ? 'border-ok' : 'border-[var(--border-subtle)] hover:border-[var(--border-hover)]'
           }`}
         >
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Записаны в МИС</span>
-            <CheckCircle2 size={15} strokeWidth={1.75} className="text-[#10B981]" />
+            <CheckCircle2 size={15} strokeWidth={1.75} className="text-ok" />
           </div>
-          <div className="text-xl font-semibold text-[#10B981] mt-1 tabular-nums">
+          <div className="text-xl font-semibold text-ok mt-1 tabular-nums">
             {summary?.booked ?? 0}{' '}
             <span className="text-xs font-normal text-[var(--text-secondary)]">
               ({(summary?.booked_revenue ?? 0).toLocaleString('ru-RU')} ₽)
@@ -387,20 +390,20 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-3 flex flex-wrap items-center gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3 flex flex-wrap items-center gap-3">
         {section === 'active' && (
           <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as ActiveStatusTab)}>
             <TabsList className="bg-[var(--bg-app)] border border-[var(--border-subtle)] h-9 p-1">
-              <TabsTrigger value="ALL_ACTIVE" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+              <TabsTrigger value="ALL_ACTIVE" className="text-xs">
                 Все активные
               </TabsTrigger>
-              <TabsTrigger value="Новый" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+              <TabsTrigger value="Новый" className="text-xs">
                 Новые
               </TabsTrigger>
-              <TabsTrigger value="В работе" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+              <TabsTrigger value="В работе" className="text-xs">
                 В работе
               </TabsTrigger>
-              <TabsTrigger value="Не дозвон" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+              <TabsTrigger value="Не дозвон" className="text-xs">
                 Не дозвон
               </TabsTrigger>
             </TabsList>
@@ -416,7 +419,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter') void loadData();
             }}
-            placeholder="Поиск по ФИО, телефону или причине..."
+            placeholder="Поиск по ФИО, телефону или причине…"
             className="bg-[var(--bg-app)] border-[var(--border-subtle)] pl-9 h-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
           />
         </div>
@@ -433,11 +436,11 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
 
       {/* Main Content */}
       {loading ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center text-sm text-[var(--text-secondary)]">
-          Загрузка заявок оператора...
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-12 text-center text-sm text-[var(--text-secondary)]">
+          Загрузка заявок оператора…
         </div>
       ) : tasks.length === 0 ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center space-y-2">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-12 text-center space-y-2">
           <AlertCircle size={22} strokeWidth={1.75} className="text-[var(--text-secondary)] mx-auto" />
           <div className="text-sm text-[var(--text-primary)] font-medium">
             {section === 'history' ? 'История записей в МИС пока пуста' : 'Активных заявок по фильтрам нет'}
@@ -450,16 +453,16 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
         </div>
       ) : section === 'history' ? (
         /* HISTORY TABLE */
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden flex flex-col">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden flex flex-col">
           <div className="max-h-[calc(100vh-23rem)] overflow-y-auto">
             <Table>
               <TableHeader className="sticky top-0 bg-[var(--bg-surface)] z-10">
                 <TableRow className="border-[var(--border-subtle)] hover:bg-transparent">
-                  <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Пациент</TableHead>
-                  <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Причина / Канал</TableHead>
-                  <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Заметка оператора</TableHead>
-                  <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] text-right">Сумма ROI</TableHead>
-                  <TableHead className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] text-right">Действие</TableHead>
+                  <TableHead className="text-[11px] text-[var(--text-secondary)]">Пациент</TableHead>
+                  <TableHead className="text-[11px] text-[var(--text-secondary)]">Причина / Канал</TableHead>
+                  <TableHead className="text-[11px] text-[var(--text-secondary)]">Заметка оператора</TableHead>
+                  <TableHead className="text-[11px] text-[var(--text-secondary)] text-right">Сумма ROI</TableHead>
+                  <TableHead className="text-[11px] text-[var(--text-secondary)] text-right">Действие</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -467,7 +470,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                   <TableRow key={t.task_id} className="border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)]/60">
                     <TableCell>
                       <div className="font-medium text-[var(--text-primary)] text-sm">
-                        {t.patient_name || t.patient_id}
+                        {formatPatientName(t.patient_name, t.patient_id)}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {t.patient_phone || 'Нет телефона'}
@@ -475,14 +478,14 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                     </TableCell>
                     <TableCell>
                       <div className="text-xs text-[var(--text-primary)]">{t.reason}</div>
-                      <Badge variant="outline" className="mt-1 text-[10px] bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30">
+                      <Badge variant="outline" className="mt-1 text-[10px] bg-ok/15 text-ok border-ok/30">
                         {t.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-[var(--text-secondary)] max-w-xs truncate">
                       {t.notes || '—'}
                     </TableCell>
-                    <TableCell className="text-right font-semibold text-[#10B981] tabular-nums text-sm">
+                    <TableCell className="text-right font-semibold text-ok tabular-nums text-sm">
                       {t.expected_revenue.toLocaleString('ru-RU')} ₽
                     </TableCell>
                     <TableCell className="text-right">
@@ -541,7 +544,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
         /* BOUNDED SPLIT-VIEW FOR ACTIVE QUEUE */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100vh-22.5rem)] min-h-[460px]">
           {/* Left: Paginated & Scrollable Queue */}
-          <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl flex flex-col overflow-hidden h-full">
+          <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl flex flex-col overflow-hidden h-full">
             <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)] shrink-0">
               <span>Очередь заявок</span>
               <span className="tabular-nums">{tasks.length}</span>
@@ -557,7 +560,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                     type="button"
                     onClick={() => setSelectedTaskId(t.task_id)}
                     className={`w-full text-left px-4 py-3 transition-colors space-y-1.5 ${
-                      active ? 'bg-[var(--bg-elevated)] border-l-2 border-l-[#4285F4]' : 'hover:bg-[var(--bg-elevated)]/50'
+                      active ? 'bg-[var(--bg-elevated)] border-l-2 border-l-brand' : 'hover:bg-[var(--bg-elevated)]/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -568,8 +571,8 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                         variant="outline"
                         className={`shrink-0 gap-1 text-[10px] ${
                           isCall
-                            ? 'bg-[#4285F4]/15 text-[var(--icon-accent)] border-[#4285F4]/30'
-                            : 'bg-[#3B82F6]/15 text-[#3B82F6] border-[#3B82F6]/30'
+                            ? 'bg-brand/15 text-[var(--icon-accent)] border-brand/30'
+                            : 'bg-info/15 text-info border-info/30'
                         }`}
                       >
                         {isCall ? <PhoneCall size={11} strokeWidth={1.75} /> : <MessageSquare size={11} strokeWidth={1.75} />}
@@ -635,7 +638,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
             const mainText = isCall ? selectedTask.call_script : msgText;
 
             return (
-              <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 overflow-y-auto h-full space-y-4">
+              <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-5 overflow-y-auto h-full space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-[var(--border-subtle)]">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +678,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-right space-y-1 tabular-nums">
+                  <div className="space-y-1 tabular-nums">
                     <div className="text-xs text-[var(--text-secondary)]">
                       LTV: <span className="text-[var(--text-primary)] font-medium">{(selectedTask.ltv_total || 0).toLocaleString('ru-RU')} ₽</span>
                     </div>
@@ -686,7 +689,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                       </span>
                     </div>
                     {selectedTask.financial_balance > 0 && (
-                      <Badge variant="outline" className="gap-1 text-[11px] text-[#F59E0B] bg-[#F59E0B]/10 border-[#F59E0B]/30">
+                      <Badge variant="outline" className="gap-1 text-[11px] text-warn bg-warn/10 border-warn/30">
                         <Wallet size={12} strokeWidth={1.75} />
                         <span>Остаток: {selectedTask.financial_balance.toLocaleString('ru-RU')} ₽</span>
                       </Badge>
@@ -696,21 +699,21 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
 
                 {/* Highlighted AI Recommendation */}
                 <div
-                  className={`rounded-xl p-3.5 border flex items-start gap-3 ${
+                  className={`rounded-lg p-3.5 border flex items-start gap-3 ${
                     isCall
-                      ? 'bg-[#4285F4]/10 border-[#4285F4]/30'
-                      : 'bg-[#3B82F6]/10 border-[#3B82F6]/30'
+                      ? 'bg-brand/10 border-brand/30'
+                      : 'bg-info/10 border-info/30'
                   }`}
                 >
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      isCall ? 'bg-[#4285F4]/20 text-[var(--icon-accent)]' : 'bg-[#3B82F6]/20 text-[#3B82F6]'
+                      isCall ? 'bg-brand/20 text-[var(--icon-accent)]' : 'bg-info/20 text-info'
                     }`}
                   >
                     {isCall ? <PhoneCall size={16} strokeWidth={1.75} /> : <MessageSquare size={16} strokeWidth={1.75} />}
                   </div>
                   <div className="space-y-0.5 text-xs">
-                    <div className={`font-semibold text-sm ${isCall ? 'text-[var(--icon-accent)]' : 'text-[#3B82F6]'}`}>
+                    <div className={`font-semibold text-sm ${isCall ? 'text-[var(--icon-accent)]' : 'text-info'}`}>
                       {isCall ? 'Позвонить клиенту' : 'Клиенту лучше написать'}
                     </div>
                     <div className="text-[var(--text-primary)] leading-relaxed">
@@ -720,11 +723,11 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                   </div>
                 </div>
 
-                {/* Ready Text / Script */}
-                <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-2">
+                {/* Готовый текст / скрипт — «негатив» */}
+                <div className="negative border rounded-2xl p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                      <Sparkles size={14} strokeWidth={1.75} className={isCall ? 'text-[var(--icon-accent)]' : 'text-[#3B82F6]'} />
+                      <Sparkles size={14} strokeWidth={1.75} className={isCall ? 'text-[var(--icon-accent)]' : 'text-info'} />
                       <span>{isCall ? 'Скрипт разговора оператору' : 'Готовое сообщение в мессенджер'}</span>
                     </div>
                     <Button
@@ -736,8 +739,8 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                     >
                       {copiedKey === `main-${selectedTask.task_id}` ? (
                         <>
-                          <Check size={12} strokeWidth={1.75} className="text-[#10B981]" />
-                          <span className="text-[#10B981]">Скопировано</span>
+                          <Check size={12} strokeWidth={1.75} className="text-ok" />
+                          <span className="text-ok">Скопировано</span>
                         </>
                       ) : (
                         <>
@@ -747,10 +750,10 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                       )}
                     </Button>
                   </div>
-                  <div className="text-sm text-[var(--text-primary)] leading-relaxed">{mainText}</div>
+                  <p className="care-letter text-[17px] leading-[1.6] text-[var(--text-primary)] max-w-[62ch]">{mainText}</p>
                 </div>
 
-                <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3 space-y-1">
+                <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-[var(--text-secondary)]">
                       {isCall ? 'Альтернатива для мессенджера' : 'Скрипт на случай звонка'}
@@ -789,7 +792,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                             'Заявка взята в работу'
                           )
                         }
-                        className="bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 border-[#F59E0B]/30 text-[#F59E0B] hover:text-[#F59E0B] text-xs"
+                        className="bg-warn/10 hover:bg-warn/20 border-warn/30 text-warn hover:text-warn text-xs"
                       >
                         Взять в работу
                       </Button>
@@ -806,7 +809,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                             'Отмечено: Не дозвон'
                           )
                         }
-                        className="bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 border-[#F43F5E]/30 text-[#F43F5E] hover:text-[#F43F5E] text-xs"
+                        className="bg-danger/10 hover:bg-danger/20 border-danger/30 text-danger hover:text-danger text-xs"
                       >
                         Не дозвон
                       </Button>
@@ -816,7 +819,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                         size="sm"
                         disabled={savingId === selectedTask.task_id}
                         onClick={() => openBookingModal(selectedTask)}
-                        className="gemini-gradient border-0 text-white font-semibold text-xs"
+                        className="brand-fill border-0 font-semibold text-xs"
                       >
                         Записан в МИС
                       </Button>
@@ -832,7 +835,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                             [selectedTask.task_id]: e.target.value,
                           }))
                         }
-                        placeholder="Заметка оператора (дата записи, договорённость)..."
+                        placeholder="Заметка оператора (дата записи, договорённость)…"
                         className="flex-1 min-w-[200px] bg-[var(--bg-app)] border-[var(--border-subtle)] h-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
                       />
                       <Button

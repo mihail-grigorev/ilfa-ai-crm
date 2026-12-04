@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest, downloadExcelFile } from '../api';
-import { formatPatientName } from '@/lib/utils';
+import { OFFER_STATUS_LABELS, formatPatientName } from '@/lib/utils';
 import { AiOffer, OffersSummary } from '../types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,9 +43,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
 const STATUS_BADGE: Record<AiOffer['status'], string> = {
-  Draft: 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30',
-  Approved: 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30',
-  Rejected: 'bg-[#F43F5E]/15 text-[#F43F5E] border-[#F43F5E]/30',
+  Draft: 'bg-warn/15 text-warn border-warn/30',
+  Approved: 'bg-ok/15 text-ok border-ok/30',
+  Rejected: 'bg-danger/15 text-danger border-danger/30',
 };
 
 const PAGE_SIZE = 25;
@@ -76,7 +76,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
 
   const [genModalOpen, setGenModalOpen] = useState(false);
   const [genSegment, setGenSegment] = useState('ALL');
-  const [genLimit, setGenLimit] = useState(15);
+  const [genLimit, setGenLimit] = useState('15');
   const [generating, setGenerating] = useState(false);
 
   const loadOffers = async () => {
@@ -216,7 +216,10 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
         skipped_existing: number;
       }>('/offers/generate-segment', {
         method: 'POST',
-        body: JSON.stringify({ rfm_segment: genSegment, limit: genLimit }),
+        body: JSON.stringify({
+          rfm_segment: genSegment,
+          limit: Math.max(1, Math.min(100, Math.round(Number(genLimit)) || 15)),
+        }),
       });
       toast.success(
         `Сгенерировано ${res.generated_count} AI-офферов (DND пропущено: ${res.skipped_dnd})`
@@ -248,10 +251,10 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
+          <h2 className="page-title text-[var(--text-primary)]">
             Модерация AI-офферов (Human-in-the-Loop)
           </h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+          <p className="text-[15px] text-[var(--text-secondary)] mt-2">
             Персональные предложения с проверкой 152-ФЗ и передачей в Колл-центр
           </p>
         </div>
@@ -261,7 +264,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
             type="button"
             variant="outline"
             onClick={() => setGenModalOpen(true)}
-            className="bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border-[#4285F4]/40 text-[var(--icon-accent)] hover:text-[var(--icon-accent)] text-xs gap-2 h-9"
+            className="bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border-brand/40 text-[var(--icon-accent)] hover:text-[var(--icon-accent)] text-xs gap-2 h-9"
           >
             <Wand2 size={16} strokeWidth={1.75} />
             <span>Сгенерировать офферы (AI)</span>
@@ -272,10 +275,10 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
               type="button"
               onClick={() => void handleBulkApprove()}
               disabled={bulkBusy}
-              className="gemini-gradient border-0 text-white font-medium text-xs gap-2 h-9"
+              className="brand-fill border-0 font-medium text-xs gap-2 h-9"
             >
               <CheckCheck size={16} strokeWidth={1.75} />
-              <span>{bulkBusy ? 'Передача...' : 'Одобрить до 200'}</span>
+              <span>{bulkBusy ? 'Передача…' : 'Одобрить до 200'}</span>
             </Button>
           )}
 
@@ -287,14 +290,14 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
             className="bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border-[var(--border-subtle)] hover:border-[var(--border-hover)] text-[var(--text-primary)] text-xs gap-2 h-9"
           >
             <Download size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
-            <span>{exporting ? 'Формирование...' : 'Скачать .xlsx'}</span>
+            <span>{exporting ? 'Формирование…' : 'Скачать .xlsx'}</span>
           </Button>
         </div>
       </div>
 
       {/* Generate Segment Dialog */}
       <Dialog open={genModalOpen} onOpenChange={setGenModalOpen}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Сгенерировать AI-офферы для сегмента</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
@@ -303,12 +306,12 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
           </DialogHeader>
           <form onSubmit={handleGenerateSegment} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-[var(--text-secondary)]">Сегмент пациентов</Label>
+              <Label htmlFor="gen-segment" className="text-xs text-[var(--text-secondary)]">Сегмент пациентов</Label>
               <Select value={genSegment} onValueChange={setGenSegment}>
-                <SelectTrigger className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                <SelectTrigger id="gen-segment" className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+                <SelectContent>
                   <SelectItem value="ALL">Все сегменты (приоритет по LTV)</SelectItem>
                   <SelectItem value="VIP (регулярные)">VIP (регулярные)</SelectItem>
                   <SelectItem value="VIP (риск оттока)">VIP (риск оттока)</SelectItem>
@@ -328,7 +331,8 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                 min={1}
                 max={100}
                 value={genLimit}
-                onChange={(e) => setGenLimit(Math.max(1, Math.min(100, Number(e.target.value))))}
+                onChange={(e) => setGenLimit(e.target.value)}
+                inputMode="numeric"
                 className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)] tabular-nums"
               />
             </div>
@@ -344,9 +348,9 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
               <Button
                 type="submit"
                 disabled={generating}
-                className="gemini-gradient border-0 text-white font-medium"
+                className="ai-fill border-0 font-medium"
               >
-                {generating ? 'Генерация...' : 'Запустить AI'}
+                {generating ? 'Генерация…' : 'Запустить AI'}
               </Button>
             </DialogFooter>
           </form>
@@ -355,7 +359,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
 
       {/* Edit Offer Dialog */}
       <Dialog open={Boolean(editingOffer)} onOpenChange={(open) => !open && setEditingOffer(null)}>
-        <DialogContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Редактирование AI-оффера</DialogTitle>
             <DialogDescription className="text-[var(--text-secondary)]">
@@ -364,20 +368,21 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
           </DialogHeader>
           <form onSubmit={saveEdit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-[var(--text-secondary)]">Рекомендуемый канал</Label>
+              <Label htmlFor="edit-action" className="text-xs text-[var(--text-secondary)]">Рекомендуемый канал</Label>
               <Select value={editAction} onValueChange={(v) => setEditAction(v as 'call' | 'message')}>
-                <SelectTrigger className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                <SelectTrigger id="edit-action" className="bg-[var(--bg-app)] border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+                <SelectContent>
                   <SelectItem value="call">Позвонить (Колл-центр)</SelectItem>
                   <SelectItem value="message">Лучше написать (Мессенджер)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-[var(--text-secondary)]">Что написать клиенту</Label>
+              <Label htmlFor="edit-offer-text" className="text-xs text-[var(--text-secondary)]">Что написать клиенту</Label>
               <Textarea
+                id="edit-offer-text"
                 rows={3}
                 value={editOfferText}
                 onChange={(e) => setEditOfferText(e.target.value)}
@@ -385,8 +390,9 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-[var(--text-secondary)]">Скрипт звонка оператору</Label>
+              <Label htmlFor="edit-call-script" className="text-xs text-[var(--text-secondary)]">Скрипт звонка оператору</Label>
               <Textarea
+                id="edit-call-script"
                 rows={3}
                 value={editCallScript}
                 onChange={(e) => setEditCallScript(e.target.value)}
@@ -405,7 +411,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
               <Button
                 type="submit"
                 disabled={busyId === editingOffer?.offer_id}
-                className="gemini-gradient border-0 text-white font-medium"
+                className="brand-fill border-0 font-medium"
               >
                 Сохранить
               </Button>
@@ -415,22 +421,22 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
       </Dialog>
 
       {/* Compact KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-3">
+      <div className="ledger grid grid-cols-2 lg:grid-cols-4">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Черновики (Draft)</div>
-          <div className="text-xl font-semibold text-[#F59E0B] mt-1 tabular-nums">{summary?.draft ?? 0}</div>
+          <div className="text-xl font-semibold text-warn mt-1 tabular-nums">{summary?.draft ?? 0}</div>
         </div>
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-3">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Одобрено оператору</div>
-          <div className="text-xl font-semibold text-[#10B981] mt-1 tabular-nums">{summary?.approved ?? 0}</div>
+          <div className="text-xl font-semibold text-ok mt-1 tabular-nums">{summary?.approved ?? 0}</div>
         </div>
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-3">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Канал по ИИ</div>
           <div className="text-sm font-semibold text-[var(--text-primary)] mt-1.5 tabular-nums">
             {summary?.call_recommended ?? 0} звонок • {summary?.message_recommended ?? 0} чат
           </div>
         </div>
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-3">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Потенциал выручки</div>
           <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
             {(summary?.potential_revenue ?? 0).toLocaleString('ru-RU')} ₽
@@ -439,19 +445,19 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-3 flex flex-wrap items-center gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3 flex flex-wrap items-center gap-3">
         <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
           <TabsList className="bg-[var(--bg-app)] border border-[var(--border-subtle)] h-9 p-1">
-            <TabsTrigger value="Draft" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+            <TabsTrigger value="Draft" className="text-xs">
               Черновики
             </TabsTrigger>
-            <TabsTrigger value="Approved" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+            <TabsTrigger value="Approved" className="text-xs">
               Одобренные
             </TabsTrigger>
-            <TabsTrigger value="Rejected" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+            <TabsTrigger value="Rejected" className="text-xs">
               Отклонённые
             </TabsTrigger>
-            <TabsTrigger value="ALL" className="text-xs data-[state=active]:gemini-gradient data-[state=active]:text-white">
+            <TabsTrigger value="ALL" className="text-xs">
               Все
             </TabsTrigger>
           </TabsList>
@@ -461,7 +467,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
           <SelectTrigger className="w-[140px] h-9 bg-[var(--bg-app)] border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+          <SelectContent>
             <SelectItem value="ALL">Все каналы</SelectItem>
             <SelectItem value="call">Позвонить</SelectItem>
             <SelectItem value="message">Написать</SelectItem>
@@ -472,7 +478,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
           <SelectTrigger className="w-[150px] h-9 bg-[var(--bg-app)] border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className="bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]">
+          <SelectContent>
             <SelectItem value="ALL">Любой приоритет</SelectItem>
             <SelectItem value="high">Высокий</SelectItem>
             <SelectItem value="medium">Средний</SelectItem>
@@ -489,7 +495,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
             onKeyDown={(e) => {
               if (e.key === 'Enter') void loadOffers();
             }}
-            placeholder="Поиск по ФИО или триггеру..."
+            placeholder="Поиск по ФИО или триггеру…"
             className="bg-[var(--bg-app)] border-[var(--border-subtle)] pl-9 h-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
           />
         </div>
@@ -497,17 +503,17 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
 
       {/* Bounded Split-View */}
       {loading ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center text-sm text-[var(--text-secondary)]">
-          Загрузка AI-офферов...
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-12 text-center text-sm text-[var(--text-secondary)]">
+          Загрузка AI-офферов…
         </div>
       ) : offers.length === 0 ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center text-sm text-[var(--text-secondary)]">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-12 text-center text-sm text-[var(--text-secondary)]">
           По выбранному фильтру офферов нет. Нажмите «Сгенерировать офферы (AI)», чтобы создать новые.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100vh-22.5rem)] min-h-[460px]">
           {/* Left: Compact Paginated List */}
-          <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl flex flex-col overflow-hidden h-full">
+          <div className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl flex flex-col overflow-hidden h-full">
             <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)] shrink-0">
               <span>Очередь офферов</span>
               <span className="tabular-nums">{offers.length}</span>
@@ -523,7 +529,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                     type="button"
                     onClick={() => setSelectedOfferId(o.offer_id)}
                     className={`w-full text-left px-4 py-3 transition-colors space-y-1.5 ${
-                      active ? 'bg-[var(--bg-elevated)] border-l-2 border-l-[#4285F4]' : 'hover:bg-[var(--bg-elevated)]/50'
+                      active ? 'bg-[var(--bg-elevated)] border-l-2 border-l-brand' : 'hover:bg-[var(--bg-elevated)]/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -534,8 +540,8 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                         variant="outline"
                         className={`shrink-0 gap-1 text-[10px] ${
                           isCall
-                            ? 'bg-[#4285F4]/15 text-[var(--icon-accent)] border-[#4285F4]/30'
-                            : 'bg-[#3B82F6]/15 text-[#3B82F6] border-[#3B82F6]/30'
+                            ? 'bg-brand/15 text-[var(--icon-accent)] border-brand/30'
+                            : 'bg-info/15 text-info border-info/30'
                         }`}
                       >
                         {isCall ? <PhoneCall size={11} strokeWidth={1.75} /> : <MessageSquare size={11} strokeWidth={1.75} />}
@@ -545,7 +551,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="text-[var(--text-secondary)] truncate">{o.trigger_reason || o.rfm_segment}</span>
                       <Badge variant="outline" className={`shrink-0 text-[10px] ${STATUS_BADGE[o.status]}`}>
-                        {o.status}
+                        {OFFER_STATUS_LABELS[o.status]}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
@@ -597,7 +603,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
           {selectedOffer && (() => {
             const isCall = selectedOffer.recommended_action === 'call';
             return (
-              <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 overflow-y-auto h-full space-y-4">
+              <div className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-5 overflow-y-auto h-full space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-[var(--border-subtle)]">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -605,12 +611,12 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                         {formatPatientName(selectedOffer.patient_name, selectedOffer.patient_id)}
                       </span>
                       <Badge variant="outline" className={`text-[11px] ${STATUS_BADGE[selectedOffer.status]}`}>
-                        {selectedOffer.status}
+                        {OFFER_STATUS_LABELS[selectedOffer.status]}
                       </Badge>
                       {selectedOffer.priority === 'high' && (
                         <Badge
                           variant="outline"
-                          className="gap-1 text-[11px] bg-[#F43F5E]/15 text-[#F43F5E] border-[#F43F5E]/30"
+                          className="gap-1 text-[11px] bg-danger/15 text-danger border-danger/30"
                         >
                           <Flame size={12} strokeWidth={1.75} />
                           <span>Срочно</span>
@@ -633,7 +639,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                     </div>
                   </div>
 
-                  <div className="text-right">
+                  <div>
                     <div className="text-xs text-[var(--text-secondary)]">Потенциал визита</div>
                     <div className="text-lg font-semibold text-[var(--icon-accent)] tabular-nums">
                       {selectedOffer.estimated_revenue.toLocaleString('ru-RU')} ₽
@@ -641,7 +647,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                   </div>
                 </div>
 
-                <div className="bg-[#4285F4]/5 border border-[#4285F4]/20 rounded-xl px-3.5 py-2.5 text-xs flex items-start gap-2">
+                <div className="bg-brand/5 border border-brand/20 rounded-lg px-3.5 py-2.5 text-xs flex items-start gap-2">
                   <Sparkles size={16} strokeWidth={1.75} className="text-[var(--icon-accent)] shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[var(--icon-accent)] font-medium">Триггер: {selectedOffer.trigger_reason}. </span>
@@ -650,17 +656,17 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                 </div>
 
                 <div className="space-y-3">
-                  <div
-                    className={`bg-[var(--bg-app)] border rounded-xl p-3.5 space-y-1 ${
-                      !isCall ? 'border-[#3B82F6]/40' : 'border-[var(--border-subtle)]'
-                    }`}
-                  >
-                    <div className="text-xs font-medium text-[#3B82F6]">Что написать клиенту</div>
-                    <div className="text-sm text-[var(--text-primary)] leading-relaxed">{selectedOffer.offer_text}</div>
+                  <div className="negative border rounded-2xl p-6 space-y-3">
+                    <div className="text-xs font-medium text-[var(--text-secondary)]">
+                      Что написать клиенту{!isCall && ' (рекомендуемый канал)'}
+                    </div>
+                    <p className="care-letter text-[17px] leading-[1.6] text-[var(--text-primary)] max-w-[62ch]">
+                      {selectedOffer.offer_text}
+                    </p>
                   </div>
                   <div
-                    className={`bg-[var(--bg-app)] border rounded-xl p-3.5 space-y-1 ${
-                      isCall ? 'border-[#4285F4]/40' : 'border-[var(--border-subtle)]'
+                    className={`bg-[var(--bg-app)] border rounded-lg p-3.5 space-y-1 ${
+                      isCall ? 'border-brand/40' : 'border-[var(--border-subtle)]'
                     }`}
                   >
                     <div className="text-xs font-medium text-[var(--icon-accent)]">Скрипт звонка оператору</div>
@@ -673,7 +679,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                     <ShieldCheck size={16} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
                     <span>Показать промпт 152-ФЗ (обезличенный контекст)</span>
                   </summary>
-                  <div className="mt-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-xl p-3 text-[var(--text-secondary)] font-mono">
+                  <div className="mt-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3 text-[var(--text-secondary)] font-mono">
                     {selectedOffer.anonymized_prompt}
                   </div>
                 </details>
@@ -695,7 +701,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                       size="sm"
                       onClick={() => void handleApprove(selectedOffer.offer_id)}
                       disabled={busyId === selectedOffer.offer_id}
-                      className="gemini-gradient border-0 text-white font-medium text-xs gap-1.5"
+                      className="brand-fill border-0 font-medium text-xs gap-1.5"
                     >
                       <Check size={14} strokeWidth={1.75} />
                       <span>Одобрить и передать оператору</span>
@@ -708,7 +714,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                       size="sm"
                       onClick={() => void handleReject(selectedOffer.offer_id)}
                       disabled={busyId === selectedOffer.offer_id}
-                      className="bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 border-[#F43F5E]/30 text-[#F43F5E] hover:text-[#F43F5E] text-xs gap-1.5"
+                      className="bg-danger/10 hover:bg-danger/20 border-danger/30 text-danger hover:text-danger text-xs gap-1.5"
                     >
                       <X size={14} strokeWidth={1.75} />
                       <span>Отклонить</span>
