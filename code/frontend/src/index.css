@@ -1334,7 +1334,7 @@ aside nav button .ai-fill {
 }
 
 /* Главные показатели в ведомости: ячейка приподнята, цифра объёмная */
-.ledger > :first-child,
+.ledger:not(.ledger-links) > :first-child,
 .ledger > :has(> [class*='text-warn']),
 .ledger > :has(> [class*='text-danger']),
 .ledger > :has(> [class*='icon-accent']) {
@@ -1349,7 +1349,7 @@ aside nav button .ai-fill {
   margin: 0.35rem;
 }
 
-.dark .ledger > :first-child,
+.dark .ledger:not(.ledger-links) > :first-child,
 .dark .ledger > :has(> [class*='text-warn']),
 .dark .ledger > :has(> [class*='text-danger']),
 .dark .ledger > :has(> [class*='icon-accent']) {
@@ -1360,14 +1360,14 @@ aside nav button .ai-fill {
     0 12px 26px -10px rgba(0, 0, 0, 0.8) !important;
 }
 
-.ledger > :first-child + *,
+.ledger:not(.ledger-links) > :first-child + *,
 .ledger > :has(> [class*='text-warn']) + *,
 .ledger > :has(> [class*='text-danger']) + *,
 .ledger > :has(> [class*='icon-accent']) + * {
   border-left-color: transparent !important;
 }
 
-.ledger > :first-child > :nth-child(2),
+.ledger:not(.ledger-links) > :first-child > :nth-child(2),
 .ledger > * > [class*='text-warn']:nth-child(2),
 .ledger > * > [class*='text-danger']:nth-child(2),
 .ledger > * > [class*='icon-accent']:nth-child(2) {

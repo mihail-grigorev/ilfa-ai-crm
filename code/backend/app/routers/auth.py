@@ -1,7 +1,11 @@
 from datetime import datetime, timedelta
+from hmac import compare_digest
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.postgres import get_db
 from app.models import User, VerificationCode
 from app.schemas import (
@@ -26,6 +30,7 @@ from app.services.auth import (
 from app.services.smtp_service import send_registration_code_email
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
+logger = logging.getLogger(__name__)
 
 REGISTER_CODE_TTL_MINUTES = 10
 RESEND_COOLDOWN_SECONDS = 60
@@ -54,62 +59,72 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
 
+async def _issue_registration_code(db: Session, user: User) -> None:
+    code = generate_6digit_code()
+    now = datetime.utcnow()
+    db.add(VerificationCode(
+        email=user.email,
+        user_id=user.id,
+        purpose="register",
+        code_hash=hash_verification_code(code, "register", user.email),
+        expires_at=now + timedelta(minutes=REGISTER_CODE_TTL_MINUTES),
+        created_at=now,
+    ))
+    db.flush()
+    try:
+        await send_registration_code_email(user.email, user.full_name, code)
+    except Exception as exc:
+        db.rollback()
+        logger.warning("Registration email delivery failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=502,
+            detail="Почтовый сервер не принял письмо. Попробуйте ещё раз позже.",
+        ) from exc
+    db.commit()
+
+
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email_norm = payload.email.lower().strip()
+    if payload.role == "admin":
+        expected = settings.REGISTRATION_ADMIN_INVITE.encode("utf-8")
+        supplied = (payload.admin_invite or "").encode("utf-8")
+        if not expected or not compare_digest(supplied, expected):
+            raise HTTPException(status_code=403, detail="Для регистрации администратора нужен действующий код приглашения")
+
     existing = db.query(User).filter(User.email == email_norm).first()
     if existing:
-        raise HTTPException(status_code=400, detail="Пользователь с таким email уже существует")
+        if existing.is_active and not existing.is_verified:
+            raise HTTPException(status_code=409, detail="Аккаунт уже создан. Откройте подтверждение email и запросите код.")
+        raise HTTPException(status_code=409, detail="Пользователь с таким email уже существует")
 
-    # Public registration always assigns base role 'operator' (never admin) and requires email verification
     user = User(
         email=email_norm,
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
-        role="operator",
+        role=payload.role,
         is_active=True,
         is_verified=False,
     )
     db.add(user)
-    db.flush()
-
-    code = generate_6digit_code()
-    now = datetime.utcnow()
-    vcode = VerificationCode(
-        email=email_norm,
-        user_id=user.id,
-        purpose="register",
-        code_hash=hash_verification_code(code, "register", email_norm),
-        expires_at=now + timedelta(minutes=REGISTER_CODE_TTL_MINUTES),
-        created_at=now,
-    )
-    db.add(vcode)
-    db.commit()
-
     try:
-        await send_registration_code_email(email_norm, user.full_name, code)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Аккаунт создан, но не удалось отправить письмо с кодом: {exc}",
-        )
-
-    return RegisterResponse(
-        message="Код подтверждения отправлен на ваш email",
-        email=email_norm,
-        requires_verification=True,
-    )
-
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Пользователь с таким email уже существует") from exc
+    await _issue_registration_code(db, user)
+    return RegisterResponse(message="Код подтверждения отправлен на ваш email", email=email_norm)
 
 @router.post("/verify-email", response_model=TokenResponse)
 def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     email_norm = payload.email.lower().strip()
-    user = db.query(User).filter(User.email == email_norm).first()
+    user = db.query(User).filter(User.email == email_norm).with_for_update().first()
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Аккаунт деактивирован администратором")
     if user.is_verified:
-        token = create_access_token(user)
-        return TokenResponse(access_token=token, user=UserOut.model_validate(user))
+        raise HTTPException(status_code=409, detail="Email уже подтверждён. Войдите с паролем.")
 
     now = datetime.utcnow()
     vcode = (
@@ -146,9 +161,11 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 @router.post("/resend-code", response_model=RegisterResponse)
 async def resend_verification_code(payload: ResendCodeRequest, db: Session = Depends(get_db)):
     email_norm = payload.email.lower().strip()
-    user = db.query(User).filter(User.email == email_norm).first()
+    user = db.query(User).filter(User.email == email_norm).with_for_update().first()
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Аккаунт деактивирован администратором")
     if user.is_verified:
         raise HTTPException(status_code=400, detail="Email уже подтверждён")
 
@@ -175,19 +192,7 @@ async def resend_verification_code(payload: ResendCodeRequest, db: Session = Dep
         VerificationCode.used.is_(False),
     ).update({"used": True})
 
-    code = generate_6digit_code()
-    vcode = VerificationCode(
-        email=email_norm,
-        user_id=user.id,
-        purpose="register",
-        code_hash=hash_verification_code(code, "register", email_norm),
-        expires_at=now + timedelta(minutes=REGISTER_CODE_TTL_MINUTES),
-        created_at=now,
-    )
-    db.add(vcode)
-    db.commit()
-
-    await send_registration_code_email(email_norm, user.full_name, code)
+    await _issue_registration_code(db, user)
     return RegisterResponse(
         message="Новый код подтверждения отправлен на email",
         email=email_norm,

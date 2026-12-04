@@ -1,5 +1,7 @@
 from email.message import EmailMessage
+from html import escape
 import logging
+import socket
 import aiosmtplib
 
 from app.config import settings
@@ -19,6 +21,7 @@ async def send_email_async(to_email: str, subject: str, body_text: str, body_htm
     use_tls = settings.smtp_use_tls
     kwargs = {
         "hostname": settings.smtp_host,
+        "local_hostname": socket.getfqdn().encode("idna").decode("ascii"),
         "port": port,
         "use_tls": use_tls,
         "timeout": 15,
@@ -29,7 +32,6 @@ async def send_email_async(to_email: str, subject: str, body_text: str, body_htm
         kwargs["username"] = settings.smtp_user
         kwargs["password"] = settings.smtp_password
 
-    msg.replace_header("From", settings.smtp_from)
     await aiosmtplib.send(msg, **kwargs)
     logger.info("SMTP email sent to %s subject=%r", to_email, subject)
 
@@ -44,7 +46,7 @@ async def send_registration_code_email(to_email: str, full_name: str, code: str)
     body_html = (
         f"<div style='font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:20px;'>"
         f"<h2>Подтверждение регистрации в Ilfa One</h2>"
-        f"<p>Здравствуйте, <strong>{full_name}</strong>!</p>"
+        f"<p>Здравствуйте, <strong>{escape(full_name)}</strong>!</p>"
         f"<p>Введите этот 6-значный код для подтверждения email (действует 10 минут):</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 20px;"
         f"background:#131314;color:#FFFFFF;border-radius:10px;text-align:center;'>{code}</div>"

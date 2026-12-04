@@ -33,6 +33,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [registrationRole, setRegistrationRole] = useState<'operator' | 'admin'>('operator');
+  const [adminInvite, setAdminInvite] = useState('');
   const [verifyEmailAddr, setVerifyEmailAddr] = useState('');
   const [verifyCode, setVerifyCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -98,16 +100,27 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
         '/auth/register',
         {
           method: 'POST',
-          body: JSON.stringify({ full_name: fullName, email, password }),
+          body: JSON.stringify({
+            full_name: fullName,
+            email,
+            password,
+            role: registrationRole,
+            admin_invite: registrationRole === 'admin' ? adminInvite : undefined,
+          }),
         }
       );
       setVerifyEmailAddr(res.email);
+      setAdminInvite('');
       setVerifyCode('');
       setResendCooldown(60);
       setMode('verify');
       toast.success(res.message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка регистрации');
+      const message = err instanceof Error ? err.message : 'Ошибка регистрации';
+      setError(message);
+      if (message.toLowerCase().includes('подтверждение')) {
+        setVerifyEmailAddr(email.trim().toLowerCase());
+      }
     } finally {
       setLoading(false);
     }
@@ -296,6 +309,45 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
                   />
                 </div>
 
+                {mode === 'register' && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reg-role" className="text-[13px] text-[var(--text-secondary)]">
+                        Роль
+                      </Label>
+                      <select
+                        id="reg-role"
+                        className={`w-full rounded-md border px-3 ${inputClass}`}
+                        value={registrationRole}
+                        onChange={(e) => {
+                          setRegistrationRole(e.target.value === 'admin' ? 'admin' : 'operator');
+                          setAdminInvite('');
+                          setError(null);
+                        }}
+                      >
+                        <option value="operator">Оператор</option>
+                        <option value="admin">Администратор</option>
+                      </select>
+                    </div>
+                    {registrationRole === 'admin' && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="reg-admin-invite" className="text-[13px] text-[var(--text-secondary)]">
+                          Код приглашения администратора
+                        </Label>
+                        <Input
+                          id="reg-admin-invite"
+                          type="password"
+                          autoComplete="off"
+                          maxLength={128}
+                          required
+                          value={adminInvite}
+                          onChange={(e) => setAdminInvite(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
                 {errorBox}
                 {error?.toLowerCase().includes('подтвержд') && verifyEmailAddr && (
                   <Button

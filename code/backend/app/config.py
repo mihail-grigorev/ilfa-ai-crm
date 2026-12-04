@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     PII_HASH_SALT: str = Field(..., min_length=8)
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
 
+    REGISTRATION_ADMIN_INVITE: str = ""
+
     SMTP_HOST: str = "mailpit"
     SMTP_PORT: int = 1025
     SMTP_USER: str = ""
