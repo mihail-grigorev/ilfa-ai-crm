@@ -181,6 +181,7 @@
   }
 
   .ledger > * {
+    min-width: 0;
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
@@ -196,10 +197,21 @@
     font-family: 'Unbounded', 'Onest', sans-serif;
     font-weight: 700 !important;
     font-size: clamp(1.35rem, 1.9vw, 1.9rem) !important;
-    line-height: 1;
+    line-height: 1.15;
     letter-spacing: -0.03em;
     margin-top: 1rem;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ledger > * > .ledger-channel-values:nth-child(2) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.85rem;
+    font-size: 1rem !important;
+  }
+
+  .ledger > * > .ledger-currency:nth-child(2) {
+    font-size: clamp(1.05rem, 1.55vw, 1.45rem) !important;
   }
 
   .ledger.ledger-sm > * > :nth-child(2) {

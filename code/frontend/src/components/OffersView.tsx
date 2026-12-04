@@ -432,13 +432,14 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
         </div>
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Канал по ИИ</div>
-          <div className="text-sm font-semibold text-[var(--text-primary)] mt-1.5 tabular-nums">
-            {summary?.call_recommended ?? 0} звонок • {summary?.message_recommended ?? 0} чат
+          <div className="ledger-channel-values text-[var(--text-primary)] tabular-nums">
+            <span>Звонки: {summary?.call_recommended ?? 0}</span>
+            <span>Чаты: {summary?.message_recommended ?? 0}</span>
           </div>
         </div>
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3">
           <div className="text-xs text-[var(--text-secondary)]">Потенциал выручки</div>
-          <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
+          <div className="ledger-currency text-[var(--text-primary)] tabular-nums">
             {(summary?.potential_revenue ?? 0).toLocaleString('ru-RU')} ₽
           </div>
         </div>

@@ -185,7 +185,7 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
             Загрузка выгрузок МИС (Ingestion)
           </h2>
           <p className="text-[15px] text-[var(--text-secondary)] mt-2">
-            Поддержка .xls, .xlsx, .zip и .rar до 150 MB • ClickHouse + PII Guard 152-ФЗ
+            Поддержка .xls, .xlsx, .zip и .rar до 150 МБ. Обработка через ClickHouse и PII Guard
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -218,15 +218,15 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
       {window.electronAPI && watchFolder && (
         <div className="bg-[var(--bg-surface)] border border-brand/30 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-[var(--icon-accent)]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="w-8 h-8 shrink-0 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-[var(--icon-accent)]">
                 <Monitor size={16} strokeWidth={1.75} />
               </div>
               <div>
                 <div className="text-sm font-medium text-[var(--text-primary)]">
                   Electron File Watcher (chokidar) активен
                 </div>
-                <div className="text-xs text-[var(--text-secondary)] font-mono">{watchFolder}</div>
+                <div className="text-xs text-[var(--text-secondary)] font-mono break-all">{watchFolder}</div>
               </div>
             </div>
             <Button
@@ -333,7 +333,7 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
       {activeJob && (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               {isJobRunning ? (
                 <Loader2 size={18} strokeWidth={1.75} className="text-[var(--icon-accent)] animate-spin" />
               ) : activeJob.status === 'failed' ? (
@@ -342,7 +342,7 @@ export const IngestionView: React.FC<IngestionViewProps> = ({ onNavigate, userRo
                 <CheckCircle2 size={18} strokeWidth={1.75} className="text-[var(--icon-accent)]" />
               )}
               <div>
-                <div className="text-sm font-medium text-[var(--text-primary)]">{activeJob.filename}</div>
+                <div className="text-sm font-medium text-[var(--text-primary)] break-all">{activeJob.filename}</div>
                 <div className="text-xs text-[var(--text-secondary)] font-mono">
                   Статус: {formatJobStatus(activeJob.status)}
                 </div>
