@@ -5,11 +5,10 @@ from app.services.auth import hash_password
 
 
 def seed_initial_data(db: Session):
-    """Seed the four demo accounts if they do not exist."""
+    """Seed the demo accounts if they do not exist."""
     demo_pass = hash_password("ilfa2026")
     demo_users = [
         ("admin@ilfa.ru", "Елена Воронова", "admin"),
-        ("marketer@ilfa.ru", "Мария Соколова", "marketer"),
         ("operator@ilfa.ru", "Дмитрий Морозов", "operator"),
         ("director@ilfa.ru", "Михаил Ильин", "director"),
     ]

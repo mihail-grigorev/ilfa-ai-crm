@@ -107,7 +107,7 @@
   </bpmn:process>
   <bpmn:process id="Process_Offers" isExecutable="false">
     <bpmn:laneSet id="Lanes_Offers">
-      <bpmn:lane id="Marketing" name="Маркетолог">
+      <bpmn:lane id="Director" name="Руководитель">
         <bpmn:flowNodeRef>DraftQueue</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Review</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>ApproveChoice</bpmn:flowNodeRef>
@@ -132,7 +132,7 @@
       <bpmn:outgoing>F_DraftQueue_Review</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Review" name="Проверить оффер и при необходимости отредактировать">
-      <bpmn:documentation>Маркетолог или руководитель может одобрить офферы по одному или массово. Прямое создание оффера и задачи из карточки пациента доступно отдельным действием.</bpmn:documentation>
+      <bpmn:documentation>Руководитель может одобрить офферы по одному или массово. Прямое создание оффера и задачи из карточки пациента доступно отдельным действием.</bpmn:documentation>
       <bpmn:incoming>F_DraftQueue_Review</bpmn:incoming>
       <bpmn:outgoing>F_Review_ApproveChoice</bpmn:outgoing>
     </bpmn:userTask>
@@ -263,7 +263,7 @@
       <bpmndi:BPMNShape id="DI_StopContact" bpmnElement="StopContact" bioc:fill="#fff0ec" bioc:stroke="#a65344" color:background-color="#fff0ec" color:border-color="#a65344"><dc:Bounds x="1844" y="428" width="36" height="36"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="DI_NoTrigger" bpmnElement="NoTrigger" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="1456" y="430" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1401" y="468" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="DI_Offers" bpmnElement="Offers" isHorizontal="true" bioc:fill="#ffffff" bioc:stroke="#486078" color:background-color="#ffffff" color:border-color="#486078"><dc:Bounds x="28" y="530" width="1940" height="432"/></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="DI_Marketing" bpmnElement="Marketing" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="530" width="1910" height="128"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DI_Director" bpmnElement="Director" isHorizontal="true" bioc:fill="#f4f8fc" bioc:stroke="#637c92" color:background-color="#f4f8fc" color:border-color="#637c92"><dc:Bounds x="58" y="530" width="1910" height="128"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="DI_DraftQueue" bpmnElement="DraftQueue" bioc:fill="#fff" bioc:stroke="#365775" color:background-color="#fff" color:border-color="#365775"><dc:Bounds x="135" y="568" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="80" y="612" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="DI_Review" bpmnElement="Review" bioc:fill="#edf5ff" bioc:stroke="#376b9c" color:background-color="#edf5ff" color:border-color="#376b9c"><dc:Bounds x="215" y="552" width="206" height="68"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="DI_ApproveChoice" bpmnElement="ApproveChoice" isMarkerVisible="true" bioc:fill="#fff3d8" bioc:stroke="#9c6920" color:background-color="#fff3d8" color:border-color="#9c6920"><dc:Bounds x="460" y="562" width="48" height="48"/><bpmndi:BPMNLabel><dc:Bounds x="405" y="618" width="158" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>

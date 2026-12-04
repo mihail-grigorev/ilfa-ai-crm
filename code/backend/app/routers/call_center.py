@@ -46,7 +46,7 @@ def _to_task_out(t: CallTask) -> CallTaskOut:
 @router.get("/summary", response_model=CallCenterSummaryOut)
 def get_call_center_summary(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["operator", "marketer", "director"])),
+    _: User = Depends(require_roles(["operator", "director"])),
 ):
     total = db.query(func.count(CallTask.task_id)).scalar() or 0
     to_call = db.query(func.count(CallTask.task_id)).filter(CallTask.recommended_action == "call", CallTask.status != "Записан в МИС").scalar() or 0
@@ -75,7 +75,7 @@ def list_call_tasks(
     limit: int = Query(default=500, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["operator", "marketer", "director"])),
+    _: User = Depends(require_roles(["operator", "director"])),
 ):
     q = db.query(CallTask).options(joinedload(CallTask.patient))
     if status_filter and status_filter != "ALL":
@@ -125,7 +125,7 @@ def update_call_task(
 @router.get("/export")
 def export_call_list_xlsx(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["operator", "marketer", "director"])),
+    current_user: User = Depends(require_roles(["operator", "director"])),
 ):
     today = date.today()
     tasks = db.query(CallTask).options(joinedload(CallTask.patient)).order_by(CallTask.created_at.desc()).all()

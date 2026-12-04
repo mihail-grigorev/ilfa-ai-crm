@@ -86,9 +86,8 @@ npm run electron:dev
 | Роль | Email | Доступные разделы |
 | :--- | :--- | :--- |
 | Администратор (`admin`) | `admin@ilfa.ru` | Загрузка `.xls`/`.zip`, Пациенты 360°, Пользователи |
-| Маркетолог (`marketer`) | `marketer@ilfa.ru` | Пациенты 360°, Модерация офферов (`.xlsx`) |
 | Оператор (`operator`) | `operator@ilfa.ru` | Пациенты 360°, Колл-центр (`.xlsx`) |
-| Руководитель (`director`) | `director@ilfa.ru` | Полный доступ + Аналитика ROI и финансы (`.xlsx`) |
+| Руководитель (`director`) | `director@ilfa.ru` | Модерация офферов, колл-центр, аналитика и финансовые отчёты (`.xlsx`) |
 
 Чек-лист реализации и проверок: [`code/CHECKLIST.md`](code/CHECKLIST.md).
 

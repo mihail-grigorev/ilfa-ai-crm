@@ -241,7 +241,6 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                   <SelectContent>
                     <SelectItem value="admin">Администратор</SelectItem>
                     <SelectItem value="operator">Оператор колл-центра</SelectItem>
-                    <SelectItem value="marketer">Маркетолог</SelectItem>
                     <SelectItem value="director">Руководитель</SelectItem>
                   </SelectContent>
                 </Select>
@@ -334,7 +333,6 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentUserId }) => {
                   <SelectContent>
                     <SelectItem value="admin">Администратор</SelectItem>
                     <SelectItem value="operator">Оператор колл-центра</SelectItem>
-                    <SelectItem value="marketer">Маркетолог</SelectItem>
                     <SelectItem value="director">Руководитель</SelectItem>
                   </SelectContent>
                 </Select>

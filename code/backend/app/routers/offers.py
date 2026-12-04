@@ -97,7 +97,7 @@ def _ensure_call_task_for_offer(db: Session, offer: AiOffer) -> bool:
 @router.get("/summary", response_model=OffersSummaryOut)
 def get_offers_summary(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     total = db.query(func.count(AiOffer.offer_id)).scalar() or 0
     draft = db.query(func.count(AiOffer.offer_id)).filter(AiOffer.status == "Draft").scalar() or 0
@@ -128,7 +128,7 @@ def list_offers(
     limit: int = Query(default=500, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     q = db.query(AiOffer).options(joinedload(AiOffer.patient))
     if status_filter and status_filter != "ALL":
@@ -154,7 +154,7 @@ def list_offers(
 def generate_offers_for_segment(
     payload: GenerateSegmentOffersRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     q = db.query(PatientProfile).order_by(PatientProfile.ltv_total.desc())
     if payload.rfm_segment and payload.rfm_segment != "ALL":
@@ -276,7 +276,7 @@ def _get_active_dnd_until(db: Session, patient_id: str) -> Optional[date]:
 def approve_bulk_offers(
     payload: BulkApproveRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     q = db.query(AiOffer).options(joinedload(AiOffer.patient)).filter(AiOffer.status == "Draft")
     if payload.recommended_action and payload.recommended_action != "ALL":
@@ -312,7 +312,7 @@ def update_offer(
     offer_id: UUID,
     payload: OfferUpdateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     offer = db.query(AiOffer).filter(AiOffer.offer_id == offer_id).first()
     if not offer:
@@ -337,7 +337,7 @@ def update_offer(
 def approve_offer(
     offer_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     offer = db.query(AiOffer).filter(AiOffer.offer_id == offer_id).with_for_update().first()
     if not offer:
@@ -365,7 +365,7 @@ def approve_offer(
 def reject_offer(
     offer_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(["marketer", "director"])),
+    _: User = Depends(require_roles(["director"])),
 ):
     offer = db.query(AiOffer).filter(AiOffer.offer_id == offer_id).first()
     if not offer:
@@ -380,7 +380,7 @@ def reject_offer(
 @router.get("/export")
 def export_approved_offers_xlsx(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["marketer", "director"])),
+    current_user: User = Depends(require_roles(["director"])),
 ):
     offers = (
         db.query(AiOffer)

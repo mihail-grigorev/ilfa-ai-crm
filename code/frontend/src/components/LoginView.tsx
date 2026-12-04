@@ -17,7 +17,6 @@ interface LoginViewProps {
 const DEMO_PASSWORD = 'ilfa2026';
 
 const DEMO_ACCOUNTS: { role: RoleType; email: string; label: string; desc: string }[] = [
-  { role: 'marketer', email: 'marketer@ilfa.ru', label: 'Маркетолог', desc: 'Модерация офферов и карточки пациентов' },
   { role: 'director', email: 'director@ilfa.ru', label: 'Руководитель', desc: 'Полный доступ, ROI и финансы' },
   { role: 'operator', email: 'operator@ilfa.ru', label: 'Оператор', desc: 'Колл-центр, скрипты, статусы' },
   { role: 'admin', email: 'admin@ilfa.ru', label: 'Администратор', desc: 'Загрузка .xls, база 360°, доступы' },

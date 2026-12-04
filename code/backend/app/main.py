@@ -21,15 +21,18 @@ async def lifespan(_: FastAPI):
                 conn.execute(text("""
                     DO $$
                     BEGIN
-                        IF EXISTS (
+                        IF NOT EXISTS (
                             SELECT 1 FROM pg_constraint
                             WHERE conrelid = 'users'::regclass
                               AND conname = 'users_role_check'
                               AND pg_get_constraintdef(oid) NOT LIKE '%marketer%'
                         ) THEN
-                            ALTER TABLE users DROP CONSTRAINT users_role_check;
+                            -- Keep account history while revoking access for the retired role.
+                            UPDATE users SET role = 'operator', is_active = FALSE
+                            WHERE role = 'marketer';
+                            ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
                             ALTER TABLE users ADD CONSTRAINT users_role_check
-                                CHECK (role IN ('admin', 'marketer', 'operator', 'director'));
+                                CHECK (role IN ('admin', 'operator', 'director'));
                         END IF;
                     END $$;
                 """))
