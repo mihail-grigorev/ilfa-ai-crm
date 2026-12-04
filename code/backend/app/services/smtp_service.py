@@ -35,15 +35,15 @@ async def send_email_async(to_email: str, subject: str, body_text: str, body_htm
 
 
 async def send_registration_code_email(to_email: str, full_name: str, code: str) -> None:
-    subject = "IlfaSystem — Код подтверждения регистрации"
+    subject = "Ilfa One — Код подтверждения регистрации"
     body_text = (
         f"Здравствуйте, {full_name}!\n\n"
-        f"Ваш код подтверждения регистрации в IlfaSystem: {code}\n"
+        f"Ваш код подтверждения регистрации в Ilfa One: {code}\n"
         f"Код действителен 10 минут.\n"
     )
     body_html = (
         f"<div style='font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:20px;'>"
-        f"<h2>Подтверждение регистрации в IlfaSystem</h2>"
+        f"<h2>Подтверждение регистрации в Ilfa One</h2>"
         f"<p>Здравствуйте, <strong>{full_name}</strong>!</p>"
         f"<p>Введите этот 6-значный код для подтверждения email (действует 10 минут):</p>"
         f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 20px;"
@@ -60,7 +60,7 @@ async def send_delete_patient_code_email(
     patient_name: str,
     code: str,
 ) -> None:
-    subject = f"IlfaSystem — 2FA код удаления пациента {patient_id}"
+    subject = f"Ilfa One — 2FA код удаления пациента {patient_id}"
     body_text = (
         f"Здравствуйте, {admin_name}!\n\n"
         f"Запрошено безвозвратное удаление пациента: {patient_name} (ID: {patient_id}).\n"

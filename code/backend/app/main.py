@@ -42,7 +42,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="IlfaSystem API",
+    title="Ilfa One API",
     version="2.0.0",
     description="Платформа аналитики, AI-персонализации (152-ФЗ) и колл-центра",
     lifespan=lifespan,
