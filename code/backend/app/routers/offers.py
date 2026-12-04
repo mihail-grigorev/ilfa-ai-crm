@@ -22,6 +22,7 @@ from app.schemas import (
     OfferUpdateRequest,
 )
 from app.services.auth import require_roles
+from app.services.call_script import build_call_script
 from app.services.etl import build_excel_bytes
 from app.services.llm_service import analyze_visit_with_llm
 from app.services.pii_guard import build_anonymized_prompt
@@ -227,7 +228,12 @@ def generate_offers_for_segment(
             "Здравствуйте! С заботой напоминаем о плановом профилактическом осмотре в клинике «Ильфа». "
             "Подберём для вас удобное время визита."
         )
-        call_script = ai_res.get("call_script") or offer_text
+        call_script = build_call_script(
+            ai_res,
+            first_name=p.first_name,
+            visit_date=p.last_visit_date,
+            categories=categories,
+        )
         trigger_reason = ai_res.get("trigger_reason") or f"Сегмент: {p.rfm_segment}"
         ai_rationale = ai_res.get("ai_rationale") or ai_res.get("inferred_context") or trigger_reason
 

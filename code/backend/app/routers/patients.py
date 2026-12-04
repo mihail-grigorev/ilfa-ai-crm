@@ -29,6 +29,7 @@ from app.services.auth import (
     require_roles,
     verify_code_hash,
 )
+from app.services.call_script import build_call_script
 from app.services.llm_service import analyze_visit_with_llm
 from app.services.pii_guard import build_anonymized_prompt, pseudonymize_patient_id
 from app.services.smtp_service import send_delete_patient_code_email
@@ -557,7 +558,12 @@ def generate_offer_and_task_for_patient(
         "Здравствуйте! С заботой напоминаем о плановом профилактическом осмотре в клинике «Ильфа». "
         "Будем рады подобрать удобное время для визита."
     )
-    call_script = ai_res.get("call_script") or offer_text
+    call_script = build_call_script(
+        ai_res,
+        first_name=profile.first_name,
+        visit_date=visits_res.result_rows[0][1] if visits_res.result_rows else profile.last_visit_date,
+        categories=categories,
+    )
     trigger_reason = ai_res.get("trigger_reason") or "Персональная рекомендация AI"
     ai_rationale = ai_res.get("ai_rationale") or ai_res.get("inferred_context") or trigger_reason
     est_rev = float(ai_res.get("estimated_revenue") or 8500.0)

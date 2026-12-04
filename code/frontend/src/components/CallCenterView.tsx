@@ -750,7 +750,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                       )}
                     </Button>
                   </div>
-                  <p className="care-letter text-[17px] leading-[1.6] text-[var(--text-primary)] max-w-[62ch]">{mainText}</p>
+                  <p className={`${isCall ? '' : 'care-letter '}whitespace-pre-wrap text-[17px] leading-[1.6] text-[var(--text-primary)] max-w-[62ch]`}>{mainText}</p>
                 </div>
 
                 <div className="bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-lg p-3 space-y-1">
@@ -772,7 +772,7 @@ export const CallCenterView: React.FC<CallCenterViewProps> = ({
                       <span>Копировать</span>
                     </button>
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  <div className="whitespace-pre-wrap text-xs text-[var(--text-secondary)] leading-relaxed">
                     {isCall ? msgText : selectedTask.call_script}
                   </div>
                 </div>

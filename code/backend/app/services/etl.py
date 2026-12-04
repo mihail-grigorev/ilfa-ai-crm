@@ -22,6 +22,7 @@ from app.config import settings
 from app.db.clickhouse import get_ch_client
 from app.db.postgres import SessionLocal, lock_visit_writes
 from app.models import AiOffer, FinanceShadowResult, IngestJob, IngestLog, PatientFlag, PatientProfile
+from app.services.call_script import build_call_script
 from app.services.finance_shadow import calculate_balance, classify_comment, comment_digest
 from app.services.llm_service import analyze_visit_with_llm, get_llm_status
 from app.services.pii_guard import build_anonymized_prompt
@@ -755,7 +756,12 @@ def process_ingest_job(
                             llm_provider=ai_res["llm_provider"],
                             anonymized_prompt=anon_prompt,
                             offer_text=ai_res["offer_text"],
-                            call_script=ai_res.get("call_script") or ai_res["offer_text"],
+                            call_script=build_call_script(
+                                ai_res,
+                                first_name=v.first_name,
+                                visit_date=v.visit_date,
+                                categories=(item.category for item in v.items),
+                            ),
                             channel="call_center" if ai_res.get("recommended_action") == "call" else "whatsapp_xlsx",
                             recommended_action=ai_res.get("recommended_action") or ("call" if (float(rec["ltv_total"]) >= 150000 or unfinished) else "message"),
                             priority=ai_res.get("priority") or ("high" if (float(rec["ltv_total"]) >= 150000 or unfinished) else "normal"),

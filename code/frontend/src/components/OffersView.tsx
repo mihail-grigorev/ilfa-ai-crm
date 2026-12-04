@@ -671,7 +671,7 @@ export const OffersView: React.FC<OffersViewProps> = ({ onOpenPatient, onDataCha
                     }`}
                   >
                     <div className="text-xs font-medium text-[var(--icon-accent)]">Скрипт звонка оператору</div>
-                    <div className="text-sm text-[var(--text-primary)] leading-relaxed">{selectedOffer.call_script}</div>
+                    <div className="whitespace-pre-wrap text-sm text-[var(--text-primary)] leading-relaxed">{selectedOffer.call_script}</div>
                   </div>
                 </div>
 
