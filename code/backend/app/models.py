@@ -11,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -189,3 +190,18 @@ class OfferPublication(Base):
     offer_id = Column(UUID(as_uuid=True), ForeignKey("ai_offers.offer_id", ondelete="CASCADE"), nullable=False)
     approved_at = Column(DateTime, nullable=False)
     published_at = Column(DateTime)
+
+class FinanceShadowResult(Base):
+    """Non-authoritative classifier output; never used in CRM balances or UI."""
+    __tablename__ = "finance_shadow_results"
+    __table_args__ = (UniqueConstraint("source_visit_id", "patient_id", "input_sha256", name="uq_finance_shadow_input"),)
+    result_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_visit_id = Column(BigInteger, nullable=False, index=True)
+    patient_id = Column(String(64), ForeignKey("patients_profile.patient_id", ondelete="CASCADE"), nullable=False, index=True)
+    input_sha256 = Column(String(64), nullable=False)
+    classifier_version = Column(String(32), nullable=False)
+    outcome = Column(String(16), nullable=False)
+    event_count = Column(Integer, nullable=False, default=0)
+    events_json = Column(Text, nullable=True)
+    error_code = Column(String(64), nullable=True)
+    processed_at = Column(DateTime, nullable=False, default=datetime.utcnow)

@@ -24,6 +24,8 @@ function defaultTabForRole(role: RoleType): NavTab {
       return 'analytics';
     case 'admin':
       return 'ingestion';
+    case 'marketer':
+      return 'offers';
     case 'operator':
       return 'call_center';
   }

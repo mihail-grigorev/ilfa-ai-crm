@@ -1,0 +1,39 @@
+{
+  "source_archive": "anonymized.rar",
+  "excel_files_in_archive": 8652,
+  "nonempty_comment_cells_B9": 7473,
+  "visits_with_detected_events": 548,
+  "predicted_events": 584,
+  "unique_comment_fragments_with_events": 573,
+  "unmatched_financial_keyword_comments": 111,
+  "unmatched_candidate_fragments_after_splitting": 114,
+  "events_marked_manual_review": 548,
+  "events_not_marked_manual_review": 36,
+  "manual_review_share": 0.9384,
+  "events_by_operation": {
+    "WRITE_OFF": 27,
+    "PAYMENT": 397,
+    "DISCOUNT": 107,
+    "ADVANCE": 27,
+    "DEBT": 6,
+    "INSTALLMENT": 15,
+    "REFUND": 4,
+    "INVOICE": 1
+  },
+  "events_by_status": {
+    "PLANNED": 81,
+    "REQUIRES_REVIEW": 264,
+    "APPLIED_TEXT": 8,
+    "TEXT_STATED_RECEIVED": 208,
+    "ACTIVE_UNKNOWN": 14,
+    "OPEN_CLAIM": 5,
+    "REQUESTED": 3,
+    "EXISTING": 1
+  },
+  "percentages_mistaken_for_money_after_fix": 0,
+  "known_no_charge_false_positive_payment_after_fix": 0,
+  "tests_passed": 84,
+  "tests_failed": 0,
+  "accuracy_metrics": null,
+  "accuracy_metrics_note": "No human gold labels exist yet; precision, recall and F1 cannot be calculated."
+}

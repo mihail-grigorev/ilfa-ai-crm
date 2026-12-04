@@ -44,8 +44,8 @@ export const MENU_ITEMS: {
 }[] = [
   { id: 'analytics', label: 'Аналитика и ROI', icon: BarChart3, roles: ['director'] },
   { id: 'ingestion', label: 'Загрузка выгрузок', icon: FileUp, roles: ['admin', 'director'] },
-  { id: 'patients', label: 'Пациенты 360°', icon: Users, roles: ['admin', 'operator', 'director'] },
-  { id: 'offers', label: 'Модерация офферов', icon: CheckSquare, roles: ['director'] },
+  { id: 'patients', label: 'Пациенты 360°', icon: Users, roles: ['admin', 'marketer', 'operator', 'director'] },
+  { id: 'offers', label: 'Модерация офферов', icon: CheckSquare, roles: ['marketer', 'director'] },
   { id: 'call_center', label: 'Заявки оператора', icon: PhoneCall, roles: ['operator', 'director'] },
   { id: 'users', label: 'Пользователи', icon: UserCog, roles: ['admin', 'director'] },
 ];
@@ -75,7 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   useEffect(() => {
     const fetchMeta = async () => {
-      if (user.role === 'director') {
+      if (user.role === 'marketer' || user.role === 'director') {
         try {
           const summary = await apiRequest<OffersSummary>('/offers/summary');
           setDraftOffersCount(summary.draft ?? 0);

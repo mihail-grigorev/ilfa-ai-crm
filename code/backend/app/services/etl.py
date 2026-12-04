@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db.clickhouse import get_ch_client
 from app.db.postgres import SessionLocal, lock_visit_writes
-from app.models import AiOffer, IngestJob, IngestLog, PatientFlag, PatientProfile
+from app.models import AiOffer, FinanceShadowResult, IngestJob, IngestLog, PatientFlag, PatientProfile
+from app.services.finance_shadow import calculate_balance, classify_comment, comment_digest
 from app.services.llm_service import analyze_visit_with_llm, get_llm_status
 from app.services.pii_guard import build_anonymized_prompt
 from app.services.xls_parser import ParsedVisit, parse_clinic_excel_with_report
@@ -599,6 +600,16 @@ def process_ingest_job(
                 latest_comment_by_pid[v.patient_id] = v
 
         visits_with_comments = list(latest_comment_by_pid.values())
+        shadow_candidates: List[ParsedVisit] = []
+        if settings.FINANCE_SHADOW_ENABLED:
+            for v in visits_with_comments:
+                digest = comment_digest(v.raw_comment)
+                if not db.query(FinanceShadowResult.result_id).filter(
+                    FinanceShadowResult.source_visit_id == v.visit_id,
+                    FinanceShadowResult.patient_id == v.patient_id,
+                    FinanceShadowResult.input_sha256 == digest,
+                ).first():
+                    shadow_candidates.append(v)
         llm_status = get_llm_status()
         allow_remote = llm_status["active_provider"] != "offline_rules"
 
@@ -674,6 +685,22 @@ def process_ingest_job(
                     total_visits=int(rec["total_visits"]),
                     allow_remote_llm=use_remote,
                 )
+            if settings.FINANCE_CLASSIFIER_ENABLED:
+                # Explicit replacement: do not fall back to legacy extraction.
+                try:
+                    balance, _, requires_review = calculate_balance(v.raw_comment)
+                    ai_res["financial_balance"] = balance
+                    if requires_review:
+                        ai_res["inferred_context"] = (
+                            str(ai_res.get("inferred_context") or "")[:420]
+                            + " | Финансовая классификация требует проверки"
+                        )
+                except Exception:
+                    ai_res["financial_balance"] = 0.0
+                    ai_res["inferred_context"] = (
+                        str(ai_res.get("inferred_context") or "")[:420]
+                        + " | Финансовая классификация недоступна: требуется проверка"
+                    )
             return v, anon_prompt, ai_res
 
         created_offers = 0
@@ -758,8 +785,26 @@ def process_ingest_job(
         for chunk in _chunked(offers_batch, 1000):
             db.bulk_save_objects(chunk)
 
+        # Isolated transaction: shadow persistence cannot roll back legacy data.
+        for v in shadow_candidates:
+            shadow_db = SessionLocal()
+            try:
+                events = classify_comment(v.raw_comment)
+                shadow_db.add(FinanceShadowResult(
+                    source_visit_id=v.visit_id, patient_id=v.patient_id,
+                    input_sha256=comment_digest(v.raw_comment), classifier_version=settings.FINANCE_CLASSIFIER_VERSION,
+                    outcome="processed", event_count=len(events), events_json=json.dumps(events, ensure_ascii=False),
+                    processed_at=datetime.utcnow(),
+                ))
+                shadow_db.commit()
+            except Exception:
+                shadow_db.rollback()
+                logger.warning("Finance shadow processing failed; legacy ingest remains unchanged")
+            finally:
+                shadow_db.close()
+
         steps.append(
-            f"5. Завершено: AI-флагов {len(flags_batch)}, черновиков офферов {created_offers}, DND {dnd_blocked}"
+            f"5. Завершено: AI-флагов {len(flags_batch)}, черновиков офферов {created_offers}, DND {dnd_blocked}; shadow {len(shadow_candidates)}"
         )
         _update_job(
             db,

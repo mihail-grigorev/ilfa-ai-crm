@@ -50,6 +50,11 @@ class Settings(BaseSettings):
 
     LLM_MAX_CONCURRENCY: int = 3
     MAX_UPLOAD_MB: int = 150
+    FINANCE_SHADOW_ENABLED: bool = False
+    FINANCE_CLASSIFIER_PATH: str = ""
+    FINANCE_CLASSIFIER_VERSION: str = "v1.2"
+    # v1.2 is the authoritative source of financial_balance when enabled.
+    FINANCE_CLASSIFIER_ENABLED: bool = False
 
     @property
     def ollama_url(self) -> str:
