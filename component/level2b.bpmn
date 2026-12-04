@@ -224,11 +224,11 @@
       <bpmn:incoming>F_Snapshot_StageParquet</bpmn:incoming>
       <bpmn:outgoing>F_StageParquet_Recalculate</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="Recalculate" name="Рассчитать RFM и LTV в PySpark">
+    <bpmn:serviceTask id="Recalculate" name="Агрегировать даты, число визитов и LTV в PySpark">
       <bpmn:incoming>F_StageParquet_Recalculate</bpmn:incoming>
       <bpmn:outgoing>F_Recalculate_Refresh</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="Refresh" name="Обновить витрины ClickHouse и профили PostgreSQL">
+    <bpmn:serviceTask id="Refresh" name="Присвоить сегмент RFM в Python и обновить витрины ClickHouse и профили PostgreSQL">
       <bpmn:incoming>F_Recalculate_Refresh</bpmn:incoming>
       <bpmn:outgoing>F_Refresh_Complete</bpmn:outgoing>
     </bpmn:serviceTask>
