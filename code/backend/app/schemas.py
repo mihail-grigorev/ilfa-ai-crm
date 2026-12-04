@@ -133,6 +133,11 @@ class PatientSummaryOut(BaseModel):
     ai_rationale: Optional[str] = None
 
 
+class PatientPageOut(BaseModel):
+    items: List[PatientSummaryOut]
+    total: int
+
+
 class VisitItemOut(BaseModel):
     service_name: str
     doctor_name: str

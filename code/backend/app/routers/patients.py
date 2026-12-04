@@ -15,6 +15,7 @@ from app.schemas import (
     PatientCreateRequest,
     PatientDetailOut,
     PatientFlagOut,
+    PatientPageOut,
     PatientSummaryOut,
     PatientUpdateRequest,
     RequestDeleteResponse,
@@ -63,7 +64,7 @@ def _build_patient_summary(profile: PatientProfile) -> PatientSummaryOut:
     elif unfinished or ltv >= 150000:
         rec_action = "call"
         prio = "high"
-        rationale = "Позвонить: незавершённое лечение или VIP-статус" if unfinished else "Позвонить: VIP-пациент (высокий LTV)"
+        rationale = "Позвонить: незавершённое лечение" if unfinished else "Позвонить: VIP-пациент (высокий LTV)"
     elif needs_hygiene:
         rec_action = "message"
         prio = "normal"
@@ -94,51 +95,83 @@ def _build_patient_summary(profile: PatientProfile) -> PatientSummaryOut:
     )
 
 
+class PatientFilters:
+    def __init__(
+        self,
+        search: Optional[str] = Query(default=None),
+        rfm_segment: Optional[str] = Query(default=None),
+        dnd_only: Optional[bool] = Query(default=None),
+        unfinished_only: Optional[bool] = Query(default=None),
+    ):
+        self.search = search
+        self.rfm_segment = rfm_segment
+        self.dnd_only = dnd_only
+        self.unfinished_only = unfinished_only
+
+
+def _find_patients(
+    db: Session,
+    filters: PatientFilters,
+    limit: int,
+    offset: int = 0,
+    by_name: bool = False,
+) -> PatientPageOut:
+    query = db.query(PatientProfile)
+    if filters.rfm_segment and filters.rfm_segment != "ALL":
+        query = query.filter(PatientProfile.rfm_segment == filters.rfm_segment)
+    if filters.search and filters.search.strip():
+        like = f"%{filters.search.strip()}%"
+        query = query.filter(or_(
+            PatientProfile.last_name.ilike(like),
+            PatientProfile.first_name.ilike(like),
+            PatientProfile.middle_name.ilike(like),
+            PatientProfile.phone.ilike(like),
+            PatientProfile.patient_id.ilike(like),
+        ))
+
+    if by_name:
+        query = query.order_by(
+            PatientProfile.last_name,
+            PatientProfile.first_name,
+            PatientProfile.middle_name,
+            PatientProfile.patient_id,
+        )
+    else:
+        query = query.order_by(PatientProfile.ltv_total.desc(), PatientProfile.patient_id)
+
+    query = query.options(selectinload(PatientProfile.flags), selectinload(PatientProfile.offers))
+    if not filters.dnd_only and not filters.unfinished_only:
+        total = query.order_by(None).count()
+        profiles = query.offset(offset).limit(limit).all()
+        return PatientPageOut(items=[_build_patient_summary(profile) for profile in profiles], total=total)
+
+    items = [_build_patient_summary(profile) for profile in query.all()]
+    if filters.dnd_only:
+        items = [item for item in items if item.is_dnd_active]
+    if filters.unfinished_only:
+        items = [item for item in items if item.unfinished_treatment]
+    return PatientPageOut(items=items[offset:offset + limit], total=len(items))
+
+
 @router.get("", response_model=List[PatientSummaryOut])
 def list_patients(
-    search: Optional[str] = Query(default=None),
-    rfm_segment: Optional[str] = Query(default=None),
-    dnd_only: Optional[bool] = Query(default=None),
-    unfinished_only: Optional[bool] = Query(default=None),
+    filters: PatientFilters = Depends(),
     limit: int = Query(default=250, ge=1, le=2000),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    q_obj = db.query(PatientProfile).options(
-        selectinload(PatientProfile.flags),
-        selectinload(PatientProfile.offers),
-    )
+    return _find_patients(db, filters, limit).items
 
-    if rfm_segment and rfm_segment != "ALL":
-        q_obj = q_obj.filter(PatientProfile.rfm_segment == rfm_segment)
 
-    if search and search.strip():
-        like = f"%{search.strip()}%"
-        q_obj = q_obj.filter(
-            or_(
-                PatientProfile.last_name.ilike(like),
-                PatientProfile.first_name.ilike(like),
-                PatientProfile.middle_name.ilike(like),
-                PatientProfile.phone.ilike(like),
-                PatientProfile.patient_id.ilike(like),
-            )
-        )
-
-    q_obj = q_obj.order_by(PatientProfile.ltv_total.desc())
-    if not dnd_only and not unfinished_only:
-        profiles = q_obj.limit(limit).all()
-    else:
-        profiles = q_obj.all()
-
-    summaries = [_build_patient_summary(p) for p in profiles]
-
-    if dnd_only:
-        summaries = [s for s in summaries if s.is_dnd_active]
-    if unfinished_only:
-        summaries = [s for s in summaries if s.unfinished_treatment]
-
-    return summaries[:limit]
-
+@router.get("/page", response_model=PatientPageOut)
+def list_patient_page(
+    filters: PatientFilters = Depends(),
+    limit: int = Query(default=25, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    return _find_patients(db, filters, limit, offset=offset, by_name=True)
 
 def _split_fio(full_name: str):
     parts = [p for p in full_name.strip().split() if p]

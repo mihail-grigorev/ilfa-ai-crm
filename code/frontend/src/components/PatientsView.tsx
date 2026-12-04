@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
@@ -78,10 +78,13 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   const [patients, setPatients] = useState<PatientSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [totalPatients, setTotalPatients] = useState(0);
   const [rfmFilter, setRfmFilter] = useState('ALL');
   const [dndOnly, setDndOnly] = useState(false);
   const [unfinishedOnly, setUnfinishedOnly] = useState(false);
   const [page, setPage] = useState(1);
+  const patientRequestId = useRef(0);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<PatientDetail | null>(null);
@@ -105,30 +108,56 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   const [deleteCode, setDeleteCode] = useState('');
   const [deletingPatient, setDeletingPatient] = useState(false);
 
-  const loadPatients = async () => {
+  const loadPatients = useCallback(async (signal?: AbortSignal) => {
+    const requestId = ++patientRequestId.current;
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set('limit', '250');
-      if (search.trim()) params.set('search', search.trim());
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String((page - 1) * PAGE_SIZE),
+      });
+      if (submittedSearch) params.set('search', submittedSearch);
       if (rfmFilter !== 'ALL') params.set('rfm_segment', rfmFilter);
       if (dndOnly) params.set('dnd_only', 'true');
       if (unfinishedOnly) params.set('unfinished_only', 'true');
 
-      const data = await apiRequest<PatientSummary[]>(`/patients?${params.toString()}`);
-      setPatients(data);
-      setPage(1);
+      const data = await apiRequest<{ items: PatientSummary[]; total: number }>(
+        `/patients/page?${params.toString()}`, { signal }
+      );
+      if (signal?.aborted || requestId !== patientRequestId.current) return;
+      setPatients(data.items);
+      setTotalPatients(data.total);
+      const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+      if (page > lastPage) setPage(lastPage);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Ошибка загрузки пациентов');
+      if (!signal?.aborted && requestId === patientRequestId.current) {
+        toast.error(err instanceof Error ? err.message : 'Ошибка загрузки пациентов');
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && requestId === patientRequestId.current) setLoading(false);
+    }
+  }, [page, submittedSearch, rfmFilter, dndOnly, unfinishedOnly]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadPatients(controller.signal);
+    return () => controller.abort();
+  }, [loadPatients]);
+
+  const handleSearch = () => {
+    const value = search.trim();
+    if (page === 1 && submittedSearch === value) {
+      void loadPatients();
+    } else {
+      setPage(1);
+      setSubmittedSearch(value);
     }
   };
 
-  useEffect(() => {
-    void loadPatients();
-  }, [rfmFilter, dndOnly, unfinishedOnly]);
-
+  const updateSegment = (segment: string) => {
+    setRfmFilter(segment);
+    setPage(1);
+  };
   const openPatient = async (patientId: string) => {
     setSheetOpen(true);
     setDetailLoading(true);
@@ -268,12 +297,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
     }
   }, [initialPatientId]);
 
-  const totalPages = Math.max(1, Math.ceil(patients.length / PAGE_SIZE));
-  const pagedPatients = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return patients.slice(start, start + PAGE_SIZE);
-  }, [patients, page]);
-
+  const totalPages = Math.max(1, Math.ceil(totalPatients / PAGE_SIZE));
   const hasActiveCallTask = Boolean(
     selectedDetail?.call_tasks.some((t) => t.status !== 'Записан в МИС')
   );
@@ -288,7 +312,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
         </div>
         <div className="flex items-center gap-2.5">
           <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5 rounded-lg tabular-nums">
-            Найдено: <span className="text-[var(--text-primary)] font-medium">{patients.length.toLocaleString('ru-RU')}{patients.length >= 250 ? '+' : ''}</span>
+            Найдено: <span className="text-[var(--text-primary)] font-medium">{totalPatients.toLocaleString('ru-RU')}</span>
           </div>
           {canEditPatients && (
             <Button
@@ -462,7 +486,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
             <button
               key={seg}
               type="button"
-              onClick={() => setRfmFilter(seg)}
+              onClick={() => updateSegment(seg)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                 active
                   ? 'ink-fill'
@@ -484,14 +508,14 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') void loadPatients();
+              if (e.key === 'Enter') handleSearch();
             }}
             placeholder="Поиск по ФИО, телефону или ID…"
             className="bg-[var(--bg-app)] border-[var(--border-subtle)] focus-visible:ring-brand pl-9 h-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
           />
         </div>
 
-        <Select value={rfmFilter} onValueChange={setRfmFilter}>
+        <Select value={rfmFilter} onValueChange={updateSegment}>
           <SelectTrigger className="w-[210px] h-9 bg-[var(--bg-app)] border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
             <SelectValue placeholder="Все RFM-сегменты" />
           </SelectTrigger>
@@ -511,7 +535,10 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
           <Switch
             id="dnd-only-switch"
             checked={dndOnly}
-            onCheckedChange={setDndOnly}
+            onCheckedChange={(checked) => {
+              setDndOnly(checked);
+              setPage(1);
+            }}
             className="data-[state=checked]:bg-danger"
           />
           <Label htmlFor="dnd-only-switch" className="text-xs text-[var(--text-primary)] cursor-pointer">
@@ -523,7 +550,10 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
           <Switch
             id="unfinished-only-switch"
             checked={unfinishedOnly}
-            onCheckedChange={setUnfinishedOnly}
+            onCheckedChange={(checked) => {
+              setUnfinishedOnly(checked);
+              setPage(1);
+            }}
             className="data-[state=checked]:bg-warn"
           />
           <Label htmlFor="unfinished-only-switch" className="text-xs text-[var(--text-primary)] cursor-pointer">
@@ -533,7 +563,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
 
         <Button
           type="button"
-          onClick={() => void loadPatients()}
+          onClick={handleSearch}
           className="h-9 px-4 brand-fill border-0 font-medium text-xs"
         >
           Найти
@@ -568,7 +598,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                   </TableCell>
                 </TableRow>
               ) : (
-                pagedPatients.map((p) => (
+                patients.map((p) => (
                   <TableRow
                     key={p.patient_id}
                     onClick={() => void openPatient(p.patient_id)}
@@ -686,7 +716,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)] tabular-nums">
             <span>
-              Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, patients.length)} из {patients.length}
+              Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalPatients)} из {totalPatients}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -694,7 +724,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                 variant="outline"
                 size="icon"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
+                disabled={loading || page === 1}
                 className="h-7 w-7 bg-[var(--bg-app)] border-[var(--border-subtle)]"
               >
                 <ChevronLeft size={16} strokeWidth={1.75} />
@@ -707,7 +737,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                 variant="outline"
                 size="icon"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
+                disabled={loading || page === totalPages}
                 className="h-7 w-7 bg-[var(--bg-app)] border-[var(--border-subtle)]"
               >
                 <ChevronRight size={16} strokeWidth={1.75} />
